@@ -1,0 +1,61 @@
+const mongoose = require('mongoose');
+
+const appointmentSchema = new mongoose.Schema(
+  {
+    appointmentId: {
+      type: String,
+      unique: true,
+      required: true,
+    },
+    patientId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Patient',
+      required: true,
+    },
+    doctorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+    },
+    appointmentDate: {
+      type: Date,
+      required: true,
+    },
+    duration: {
+      type: Number,
+      default: 30, // in minutes
+    },
+    reason: String,
+    notes: String,
+    status: {
+      type: String,
+      enum: ['scheduled', 'completed', 'cancelled', 'no-show'],
+      default: 'scheduled',
+    },
+    symptoms: [String],
+    diagnosis: String,
+    treatment: String,
+    prescription: {
+      medications: [
+        {
+          medicationName: String,
+          dosage: String,
+          frequency: String,
+          duration: String,
+        },
+      ],
+    },
+    followUpRequired: {
+      type: Boolean,
+      default: false,
+    },
+    followUpDate: Date,
+    reminderSent: {
+      type: Boolean,
+      default: false,
+    },
+  },
+  { timestamps: true }
+);
+
+module.exports = mongoose.model('Appointment', appointmentSchema);

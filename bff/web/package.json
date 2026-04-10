@@ -1,0 +1,20 @@
+{
+  "name": "clinic-web-bff",
+  "version": "1.0.0",
+  "description": "Backend for Frontend - API Gateway for web clients",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "axios": "^1.4.0",
+    "dotenv": "^16.0.3",
+    "cors": "^2.8.5",
+    "express-request-proxy": "^1.0.6"
+  },
+  "devDependencies": {
+    "nodemon": "^2.0.22"
+  }
+}
