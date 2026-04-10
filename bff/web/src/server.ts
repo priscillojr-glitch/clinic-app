@@ -1,11 +1,11 @@
-require('dotenv').config();
-const express = require('express');
-const cors = require('cors');
+import 'dotenv/config';
+import express, { Request, Response, NextFunction } from 'express';
+import cors from 'cors';
 
-const authRoutes = require('./routes/auth');
-const patientRoutes = require('./routes/patients');
-const appointmentRoutes = require('./routes/appointments');
-const billingRoutes = require('./routes/billing');
+import authRoutes from './routes/auth';
+import patientRoutes from './routes/patients';
+import appointmentRoutes from './routes/appointments';
+import billingRoutes from './routes/billing';
 
 const app = express();
 
@@ -22,12 +22,12 @@ app.use('/api/appointments', appointmentRoutes);
 app.use('/api/billing', billingRoutes);
 
 // Health check
-app.get('/health', (req, res) => {
+app.get('/health', (_req: Request, res: Response) => {
   res.json({ message: 'Web BFF is running' });
 });
 
 // Error handling
-app.use((err, req, res, next) => {
+app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   console.error(err.stack);
   res.status(500).json({ message: 'Internal server error', error: err.message });
 });

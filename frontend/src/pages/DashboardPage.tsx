@@ -1,9 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Users, Calendar, FileText, Activity, DollarSign } from 'lucide-react';
+import { Users, Calendar, Activity, DollarSign } from 'lucide-react';
 import { patientService, appointmentService, billingService } from '../services/api';
 
-const StatCard = ({ icon: Icon, label, value, color }) => (
+import { LucideIcon } from 'lucide-react';
+
+interface StatCardProps {
+  icon: LucideIcon;
+  label: string;
+  value: number;
+  color: string;
+}
+
+const StatCard: React.FC<StatCardProps> = ({ icon: Icon, label, value, color }) => (
   <div className="bg-white rounded-lg shadow-md p-6 flex items-center gap-4">
     <div className={`p-3 rounded-lg ${color}`}>
       <Icon size={24} className="text-white" />
@@ -15,28 +24,43 @@ const StatCard = ({ icon: Icon, label, value, color }) => (
   </div>
 );
 
-export default function DashboardPage() {
+interface Stats {
+  patients: number;
+  appointments: number;
+  todayAppointments: number;
+  pendingBilling: number;
+}
+
+interface Appointment {
+  _id: string;
+  appointmentId: string;
+  appointmentDate: string;
+  status: string;
+  reason?: string;
+}
+
+const DashboardPage: React.FC = () => {
   const { user } = useAuth();
-  const [stats, setStats] = useState({
+  const [stats, setStats] = useState<Stats>({
     patients: 0,
     appointments: 0,
     todayAppointments: 0,
     pendingBilling: 0,
   });
-  const [recentAppointments, setRecentAppointments] = useState([]);
+  const [recentAppointments, setRecentAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchStats = async () => {
       try {
-        if (user.role === 'admin' || user.role === 'receptionist' || user.role === 'doctor') {
+        if (user?.role === 'admin' || user?.role === 'receptionist' || user?.role === 'doctor') {
           const patients = await patientService.getAll();
           setStats((prev) => ({ ...prev, patients: patients.data.length }));
 
           const appointments = await appointmentService.getAll();
           const today = new Date().toDateString();
           const todayCount = appointments.data.filter(
-            (a) => new Date(a.appointmentDate).toDateString() === today && a.status === 'scheduled'
+            (a: Appointment) => new Date(a.appointmentDate).toDateString() === today && a.status === 'scheduled'
           ).length;
           setStats((prev) => ({ ...prev, appointments: appointments.data.length, todayAppointments: todayCount }));
           setRecentAppointments(appointments.data.slice(0, 5));
@@ -44,13 +68,13 @@ export default function DashboardPage() {
           try {
             const invoices = await billingService.getAll();
             const pending = invoices.data.filter(
-              (inv) => inv.status === 'pending' || inv.status === 'partially-paid' || inv.status === 'overdue'
+              (inv: any) => inv.status === 'pending' || inv.status === 'partially-paid' || inv.status === 'overdue'
             ).length;
             setStats((prev) => ({ ...prev, pendingBilling: pending }));
-          } catch (e) {
+          } catch {
             // billing access may be restricted for doctors
           }
-        } else if (user.role === 'patient') {
+        } else if (user?.role === 'patient') {
           const appointments = await appointmentService.getByPatient(user.id);
           setRecentAppointments(appointments.data.slice(0, 5));
         }
@@ -62,6 +86,7 @@ export default function DashboardPage() {
     };
 
     fetchStats();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
   return (
@@ -69,7 +94,7 @@ export default function DashboardPage() {
       {/* Welcome Section */}
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-800">
-          Welcome back, {user.firstName}!
+          Welcome back, {user?.firstName}!
         </h1>
         <p className="text-gray-600 mt-2">
           {new Date().toLocaleDateString('en-US', {
@@ -82,32 +107,12 @@ export default function DashboardPage() {
       </div>
 
       {/* Stats Section */}
-      {(user.role === 'admin' || user.role === 'receptionist' || user.role === 'doctor') && (
+      {(user?.role === 'admin' || user?.role === 'receptionist' || user?.role === 'doctor') && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <StatCard
-            icon={Users}
-            label="Total Patients"
-            value={stats.patients}
-            color="bg-blue-600"
-          />
-          <StatCard
-            icon={Calendar}
-            label="Total Appointments"
-            value={stats.appointments}
-            color="bg-green-600"
-          />
-          <StatCard
-            icon={Activity}
-            label="Today's Appointments"
-            value={stats.todayAppointments}
-            color="bg-purple-600"
-          />
-          <StatCard
-            icon={DollarSign}
-            label="Pending Invoices"
-            value={stats.pendingBilling}
-            color="bg-orange-600"
-          />
+          <StatCard icon={Users} label="Total Patients" value={stats.patients} color="bg-blue-600" />
+          <StatCard icon={Calendar} label="Total Appointments" value={stats.appointments} color="bg-green-600" />
+          <StatCard icon={Activity} label="Today's Appointments" value={stats.todayAppointments} color="bg-purple-600" />
+          <StatCard icon={DollarSign} label="Pending Invoices" value={stats.pendingBilling} color="bg-orange-600" />
         </div>
       )}
 
@@ -164,4 +169,6 @@ export default function DashboardPage() {
       )}
     </div>
   );
-}
+};
+
+export default DashboardPage;

@@ -12,7 +12,7 @@ import PatientsPage from './pages/PatientsPage';
 import AppointmentsPage from './pages/AppointmentsPage';
 import BillingPage from './pages/BillingPage';
 
-function App() {
+const App: React.FC = () => {
   return (
     <Router>
       <AuthProvider>
@@ -59,6 +59,6 @@ function App() {
       </AuthProvider>
     </Router>
   );
-}
+};
 
 export default App;

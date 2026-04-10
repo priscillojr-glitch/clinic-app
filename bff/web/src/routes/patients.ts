@@ -1,39 +1,38 @@
-const express = require('express');
-const { apiCall } = require('../utils/apiClient');
+import { Router, Request, Response } from 'express';
+import { apiCall } from '../utils/apiClient';
 
-const router = express.Router();
-
+const router = Router();
 const PATIENT_SERVICE = process.env.PATIENT_SERVICE_URL;
 const AUTH_SERVICE = process.env.AUTH_SERVICE_URL;
 
-router.get('/', async (req, res) => {
+router.get('/', async (req: Request, res: Response) => {
   const token = req.headers.authorization?.split(' ')[1];
   const result = await apiCall('GET', `${PATIENT_SERVICE}/api/patients`, null, token);
-  
+
   if (result.success) {
     return res.json(result.data);
   }
-  
-  res.status(result.status).json({ message: result.error });
+
+  res.status(result.status!).json({ message: result.error });
 });
 
-router.get('/:id', async (req, res) => {
+router.get('/:id', async (req: Request, res: Response) => {
   const token = req.headers.authorization?.split(' ')[1];
   const result = await apiCall('GET', `${PATIENT_SERVICE}/api/patients/${req.params.id}`, null, token);
-  
+
   if (result.success) {
     return res.json(result.data);
   }
-  
-  res.status(result.status).json({ message: result.error });
+
+  res.status(result.status!).json({ message: result.error });
 });
 
-router.post('/', async (req, res) => {
+router.post('/', async (req: Request, res: Response) => {
   const token = req.headers.authorization?.split(' ')[1];
   const { password, firstName, lastName, email, phone, ...patientData } = req.body;
 
   // Step 1: Create a User account in auth-service so the patient can log in
-  let userId;
+  let userId: string | undefined;
   if (email && password) {
     const userResult = await apiCall('POST', `${AUTH_SERVICE}/api/auth/register`, {
       firstName,
@@ -45,9 +44,9 @@ router.post('/', async (req, res) => {
     });
 
     if (!userResult.success) {
-      return res.status(userResult.status).json({ message: userResult.error || 'Failed to create user account' });
+      return res.status(userResult.status!).json({ message: userResult.error || 'Failed to create user account' });
     }
-    userId = userResult.data.user?.id;
+    userId = userResult.data?.user?.id;
   }
 
   // Step 2: Create the Patient record in patient-service
@@ -59,34 +58,34 @@ router.post('/', async (req, res) => {
     phone,
     userId,
   }, token);
-  
+
   if (result.success) {
     return res.status(201).json(result.data);
   }
-  
-  res.status(result.status).json({ message: result.error });
+
+  res.status(result.status!).json({ message: result.error });
 });
 
-router.put('/:id', async (req, res) => {
+router.put('/:id', async (req: Request, res: Response) => {
   const token = req.headers.authorization?.split(' ')[1];
   const result = await apiCall('PUT', `${PATIENT_SERVICE}/api/patients/${req.params.id}`, req.body, token);
-  
+
   if (result.success) {
     return res.json(result.data);
   }
-  
-  res.status(result.status).json({ message: result.error });
+
+  res.status(result.status!).json({ message: result.error });
 });
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', async (req: Request, res: Response) => {
   const token = req.headers.authorization?.split(' ')[1];
   const result = await apiCall('DELETE', `${PATIENT_SERVICE}/api/patients/${req.params.id}`, null, token);
-  
+
   if (result.success) {
     return res.json(result.data);
   }
-  
-  res.status(result.status).json({ message: result.error });
+
+  res.status(result.status!).json({ message: result.error });
 });
 
-module.exports = router;
+export default router;

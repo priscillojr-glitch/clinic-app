@@ -3,7 +3,58 @@ import { useAuth } from '../context/AuthContext';
 import { patientService } from '../services/api';
 import { Plus, Trash2, Edit, AlertCircle, Search, X } from 'lucide-react';
 
-const emptyForm = {
+interface EmergencyContact {
+  name: string;
+  relationship: string;
+  phone: string;
+}
+
+interface PatientFormData {
+  firstName: string;
+  lastName: string;
+  email: string;
+  password: string;
+  phone: string;
+  dateOfBirth: string;
+  gender: string;
+  address: string;
+  city: string;
+  state: string;
+  zipCode: string;
+  bloodType: string;
+  height: string;
+  weight: string;
+  allergies: string;
+  insuranceProvider: string;
+  insurancePolicyNumber: string;
+  emergencyContact: EmergencyContact;
+  notes: string;
+}
+
+interface Patient {
+  _id: string;
+  patientId: string;
+  firstName: string;
+  lastName: string;
+  email?: string;
+  phone?: string;
+  dateOfBirth?: string;
+  gender?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  zipCode?: string;
+  bloodType?: string;
+  height?: string | number;
+  weight?: string | number;
+  allergies?: string[];
+  insuranceProvider?: string;
+  insurancePolicyNumber?: string;
+  emergencyContact?: EmergencyContact;
+  notes?: string;
+}
+
+const emptyForm: PatientFormData = {
   firstName: '',
   lastName: '',
   email: '',
@@ -25,15 +76,15 @@ const emptyForm = {
   notes: '',
 };
 
-export default function PatientsPage() {
+const PatientsPage: React.FC = () => {
   const { user } = useAuth();
-  const [patients, setPatients] = useState([]);
+  const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showModal, setShowModal] = useState(false);
-  const [editingId, setEditingId] = useState(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [formData, setFormData] = useState(emptyForm);
+  const [formData, setFormData] = useState<PatientFormData>(emptyForm);
 
   useEffect(() => {
     fetchPatients();
@@ -44,31 +95,31 @@ export default function PatientsPage() {
       setLoading(true);
       const response = await patientService.getAll();
       setPatients(response.data);
-    } catch (err) {
+    } catch {
       setError('Failed to load patients');
-      console.error(err);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleDelete = async (id) => {
+  const handleDelete = async (id: string) => {
     if (window.confirm('Are you sure you want to delete this patient?')) {
       try {
         await patientService.delete(id);
         setPatients(patients.filter((p) => p._id !== id));
-      } catch (err) {
+      } catch {
         setError('Failed to delete patient');
       }
     }
   };
 
-  const handleEdit = (patient) => {
+  const handleEdit = (patient: Patient) => {
     setEditingId(patient._id);
     setFormData({
       firstName: patient.firstName || '',
       lastName: patient.lastName || '',
       email: patient.email || '',
+      password: '',
       phone: patient.phone || '',
       dateOfBirth: patient.dateOfBirth ? patient.dateOfBirth.split('T')[0] : '',
       gender: patient.gender || '',
@@ -77,8 +128,8 @@ export default function PatientsPage() {
       state: patient.state || '',
       zipCode: patient.zipCode || '',
       bloodType: patient.bloodType || '',
-      height: patient.height || '',
-      weight: patient.weight || '',
+      height: patient.height?.toString() || '',
+      weight: patient.weight?.toString() || '',
       allergies: (patient.allergies || []).join(', '),
       insuranceProvider: patient.insuranceProvider || '',
       insurancePolicyNumber: patient.insurancePolicyNumber || '',
@@ -88,7 +139,7 @@ export default function PatientsPage() {
     setShowModal(true);
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       const submitData = {
@@ -108,7 +159,7 @@ export default function PatientsPage() {
       setFormData(emptyForm);
       setEditingId(null);
       setError('');
-    } catch (err) {
+    } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to save patient');
     }
   };
@@ -139,13 +190,9 @@ export default function PatientsPage() {
               className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
             />
           </div>
-          {(user.role === 'admin' || user.role === 'receptionist') && (
+          {(user?.role === 'admin' || user?.role === 'receptionist') && (
             <button
-              onClick={() => {
-                setEditingId(null);
-                setFormData(emptyForm);
-                setShowModal(true);
-              }}
+              onClick={() => { setEditingId(null); setFormData(emptyForm); setShowModal(true); }}
               className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition"
             >
               <Plus size={20} />
@@ -202,7 +249,7 @@ export default function PatientsPage() {
                     >
                       <Edit size={16} />
                     </button>
-                    {user.role === 'admin' && (
+                    {user?.role === 'admin' && (
                       <button
                         onClick={() => handleDelete(patient._id)}
                         className="text-red-600 hover:text-red-700 inline-flex items-center gap-1"
@@ -237,75 +284,51 @@ export default function PatientsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">First Name *</label>
-                    <input
-                      type="text"
-                      value={formData.firstName}
+                    <input type="text" value={formData.firstName}
                       onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                      required
-                    />
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" required />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Last Name *</label>
-                    <input
-                      type="text"
-                      value={formData.lastName}
+                    <input type="text" value={formData.lastName}
                       onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                      required
-                    />
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" required />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Email {!editingId && '*'}</label>
-                    <input
-                      type="email"
-                      value={formData.email}
+                    <input type="email" value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                      required={!editingId}
-                    />
+                      required={!editingId} />
                   </div>
                   {!editingId && (
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Login Password *</label>
-                      <input
-                        type="password"
-                        value={formData.password}
+                      <input type="password" value={formData.password}
                         onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                        required
-                        minLength={6}
-                        placeholder="Min 6 characters"
-                      />
+                        required minLength={6} placeholder="Min 6 characters" />
                       <p className="text-xs text-gray-500 mt-1">Patient will use their email and this password to log in</p>
                     </div>
                   )}
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
-                    <input
-                      type="tel"
-                      value={formData.phone}
+                    <input type="tel" value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                      placeholder="+1 (555) 000-0000"
-                    />
+                      placeholder="+1 (555) 000-0000" />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Date of Birth</label>
-                    <input
-                      type="date"
-                      value={formData.dateOfBirth}
+                    <input type="date" value={formData.dateOfBirth}
                       onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                    />
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Gender</label>
-                    <select
-                      value={formData.gender}
+                    <select value={formData.gender}
                       onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                    >
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
                       <option value="">Select</option>
                       <option value="male">Male</option>
                       <option value="female">Female</option>
@@ -321,40 +344,28 @@ export default function PatientsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="sm:col-span-2">
                     <label className="block text-sm font-medium text-gray-700 mb-1">Street Address</label>
-                    <input
-                      type="text"
-                      value={formData.address}
+                    <input type="text" value={formData.address}
                       onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                    />
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">City</label>
-                    <input
-                      type="text"
-                      value={formData.city}
+                    <input type="text" value={formData.city}
                       onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                    />
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">State</label>
-                      <input
-                        type="text"
-                        value={formData.state}
+                      <input type="text" value={formData.state}
                         onChange={(e) => setFormData({ ...formData, state: e.target.value })}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                      />
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">ZIP Code</label>
-                      <input
-                        type="text"
-                        value={formData.zipCode}
+                      <input type="text" value={formData.zipCode}
                         onChange={(e) => setFormData({ ...formData, zipCode: e.target.value })}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                      />
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
                     </div>
                   </div>
                 </div>
@@ -366,50 +377,35 @@ export default function PatientsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Blood Type</label>
-                    <select
-                      value={formData.bloodType}
+                    <select value={formData.bloodType}
                       onChange={(e) => setFormData({ ...formData, bloodType: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                    >
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
                       <option value="">Unknown</option>
-                      <option value="A+">A+</option>
-                      <option value="A-">A-</option>
-                      <option value="B+">B+</option>
-                      <option value="B-">B-</option>
-                      <option value="AB+">AB+</option>
-                      <option value="AB-">AB-</option>
-                      <option value="O+">O+</option>
-                      <option value="O-">O-</option>
+                      <option value="A+">A+</option><option value="A-">A-</option>
+                      <option value="B+">B+</option><option value="B-">B-</option>
+                      <option value="AB+">AB+</option><option value="AB-">AB-</option>
+                      <option value="O+">O+</option><option value="O-">O-</option>
                     </select>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Height (cm)</label>
-                    <input
-                      type="number"
-                      value={formData.height}
+                    <input type="number" value={formData.height}
                       onChange={(e) => setFormData({ ...formData, height: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                    />
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Weight (kg)</label>
-                    <input
-                      type="number"
-                      value={formData.weight}
+                    <input type="number" value={formData.weight}
                       onChange={(e) => setFormData({ ...formData, weight: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                    />
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
                   </div>
                 </div>
                 <div className="mt-4">
                   <label className="block text-sm font-medium text-gray-700 mb-1">Allergies (comma-separated)</label>
-                  <input
-                    type="text"
-                    value={formData.allergies}
+                  <input type="text" value={formData.allergies}
                     onChange={(e) => setFormData({ ...formData, allergies: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                    placeholder="e.g., Penicillin, Peanuts, Latex"
-                  />
+                    placeholder="e.g., Penicillin, Peanuts, Latex" />
                 </div>
               </div>
 
@@ -419,21 +415,15 @@ export default function PatientsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Insurance Provider</label>
-                    <input
-                      type="text"
-                      value={formData.insuranceProvider}
+                    <input type="text" value={formData.insuranceProvider}
                       onChange={(e) => setFormData({ ...formData, insuranceProvider: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                    />
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Policy Number</label>
-                    <input
-                      type="text"
-                      value={formData.insurancePolicyNumber}
+                    <input type="text" value={formData.insurancePolicyNumber}
                       onChange={(e) => setFormData({ ...formData, insurancePolicyNumber: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                    />
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
                   </div>
                 </div>
               </div>
@@ -444,30 +434,15 @@ export default function PatientsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Name</label>
-                    <input
-                      type="text"
-                      value={formData.emergencyContact.name}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          emergencyContact: { ...formData.emergencyContact, name: e.target.value },
-                        })
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                    />
+                    <input type="text" value={formData.emergencyContact.name}
+                      onChange={(e) => setFormData({ ...formData, emergencyContact: { ...formData.emergencyContact, name: e.target.value } })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Relationship</label>
-                    <select
-                      value={formData.emergencyContact.relationship}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          emergencyContact: { ...formData.emergencyContact, relationship: e.target.value },
-                        })
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                    >
+                    <select value={formData.emergencyContact.relationship}
+                      onChange={(e) => setFormData({ ...formData, emergencyContact: { ...formData.emergencyContact, relationship: e.target.value } })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
                       <option value="">Select</option>
                       <option value="Spouse">Spouse</option>
                       <option value="Parent">Parent</option>
@@ -479,17 +454,9 @@ export default function PatientsPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
-                    <input
-                      type="tel"
-                      value={formData.emergencyContact.phone}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          emergencyContact: { ...formData.emergencyContact, phone: e.target.value },
-                        })
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                    />
+                    <input type="tel" value={formData.emergencyContact.phone}
+                      onChange={(e) => setFormData({ ...formData, emergencyContact: { ...formData.emergencyContact, phone: e.target.value } })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
                   </div>
                 </div>
               </div>
@@ -497,26 +464,18 @@ export default function PatientsPage() {
               {/* Notes */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
-                <textarea
-                  value={formData.notes}
+                <textarea value={formData.notes}
                   onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                  rows="3"
-                />
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" rows={3} />
               </div>
 
               <div className="flex gap-3 pt-4 border-t">
-                <button
-                  type="submit"
-                  className="flex-1 bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 transition font-medium"
-                >
+                <button type="submit"
+                  className="flex-1 bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 transition font-medium">
                   {editingId ? 'Update Patient' : 'Register Patient'}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="flex-1 bg-gray-300 text-gray-800 py-2 rounded-lg hover:bg-gray-400 transition font-medium"
-                >
+                <button type="button" onClick={() => setShowModal(false)}
+                  className="flex-1 bg-gray-300 text-gray-800 py-2 rounded-lg hover:bg-gray-400 transition font-medium">
                   Cancel
                 </button>
               </div>
@@ -526,4 +485,6 @@ export default function PatientsPage() {
       )}
     </div>
   );
-}
+};
+
+export default PatientsPage;

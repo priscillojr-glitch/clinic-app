@@ -3,17 +3,53 @@ import { useAuth } from '../context/AuthContext';
 import { appointmentService, patientService, authService } from '../services/api';
 import { Plus, Trash2, Edit, AlertCircle, Search, X } from 'lucide-react';
 
-export default function AppointmentsPage() {
+interface Patient {
+  _id: string;
+  patientId: string;
+  firstName: string;
+  lastName: string;
+}
+
+interface Doctor {
+  _id: string;
+  firstName: string;
+  lastName: string;
+  specialization?: string;
+}
+
+interface Appointment {
+  _id: string;
+  appointmentId: string;
+  patientId: any;
+  doctorId: any;
+  appointmentDate: string;
+  duration: number;
+  reason?: string;
+  notes?: string;
+  status: string;
+}
+
+interface AppointmentFormData {
+  patientId: string;
+  doctorId: string;
+  appointmentDate: string;
+  duration: number;
+  reason: string;
+  notes: string;
+  status: string;
+}
+
+const AppointmentsPage: React.FC = () => {
   const { user } = useAuth();
-  const [appointments, setAppointments] = useState([]);
-  const [patients, setPatients] = useState([]);
-  const [doctors, setDoctors] = useState([]);
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showModal, setShowModal] = useState(false);
-  const [editingId, setEditingId] = useState(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<AppointmentFormData>({
     patientId: '',
     doctorId: '',
     appointmentDate: '',
@@ -25,10 +61,11 @@ export default function AppointmentsPage() {
 
   useEffect(() => {
     fetchAppointments();
-    if (user.role !== 'patient') {
+    if (user?.role !== 'patient') {
       fetchPatients();
     }
     fetchDoctors();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchPatients = async () => {
@@ -53,34 +90,33 @@ export default function AppointmentsPage() {
     try {
       setLoading(true);
       let response;
-      if (user.role === 'patient') {
+      if (user?.role === 'patient') {
         response = await appointmentService.getByPatient(user.id);
-      } else if (user.role === 'doctor') {
-        response = await appointmentService.getByDoctor(user.id);
+      } else if (user?.role === 'doctor') {
+        response = await appointmentService.getByDoctor(user!.id);
       } else {
         response = await appointmentService.getAll();
       }
       setAppointments(response.data);
-    } catch (err) {
+    } catch {
       setError('Failed to load appointments');
-      console.error(err);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleDelete = async (id) => {
+  const handleDelete = async (id: string) => {
     if (window.confirm('Are you sure you want to cancel this appointment?')) {
       try {
         await appointmentService.delete(id);
         setAppointments(appointments.filter((a) => a._id !== id));
-      } catch (err) {
+      } catch {
         setError('Failed to cancel appointment');
       }
     }
   };
 
-  const handleEdit = (appointment) => {
+  const handleEdit = (appointment: Appointment) => {
     setEditingId(appointment._id);
     setFormData({
       patientId: appointment.patientId?._id || appointment.patientId || '',
@@ -96,7 +132,7 @@ export default function AppointmentsPage() {
     setShowModal(true);
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       if (editingId) {
@@ -106,29 +142,21 @@ export default function AppointmentsPage() {
       }
       fetchAppointments();
       setShowModal(false);
-      setFormData({
-        patientId: '',
-        doctorId: '',
-        appointmentDate: '',
-        duration: 30,
-        reason: '',
-        notes: '',
-        status: 'scheduled',
-      });
+      setFormData({ patientId: '', doctorId: '', appointmentDate: '', duration: 30, reason: '', notes: '', status: 'scheduled' });
       setEditingId(null);
       setError('');
-    } catch (err) {
+    } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to save appointment');
     }
   };
 
-  const getPatientName = (apt) => {
+  const getPatientName = (apt: Appointment): string => {
     if (apt.patientId?.firstName) return `${apt.patientId.firstName} ${apt.patientId.lastName}`;
     const p = patients.find((p) => p._id === apt.patientId);
     return p ? `${p.firstName} ${p.lastName}` : apt.patientId || '-';
   };
 
-  const getDoctorName = (apt) => {
+  const getDoctorName = (apt: Appointment): string => {
     if (apt.doctorId?.firstName) return `Dr. ${apt.doctorId.firstName} ${apt.doctorId.lastName}`;
     const d = doctors.find((d) => d._id === apt.doctorId);
     return d ? `Dr. ${d.firstName} ${d.lastName}` : apt.doctorId || '-';
@@ -145,8 +173,8 @@ export default function AppointmentsPage() {
     );
   });
 
-  const getStatusBadge = (status) => {
-    const styles = {
+  const getStatusBadge = (status: string): string => {
+    const styles: Record<string, string> = {
       scheduled: 'bg-blue-100 text-blue-700',
       completed: 'bg-green-100 text-green-700',
       cancelled: 'bg-red-100 text-red-700',
@@ -162,29 +190,13 @@ export default function AppointmentsPage() {
         <div className="flex items-center gap-4">
           <div className="relative">
             <Search size={18} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search appointments..."
-              value={searchTerm}
+            <input type="text" placeholder="Search appointments..." value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-            />
+              className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
           </div>
-          {(user.role === 'admin' || user.role === 'receptionist' || user.role === 'patient') && (
+          {(user?.role === 'admin' || user?.role === 'receptionist' || user?.role === 'patient') && (
             <button
-              onClick={() => {
-                setEditingId(null);
-                setFormData({
-                  patientId: '',
-                  doctorId: '',
-                  appointmentDate: '',
-                  duration: 30,
-                  reason: '',
-                  notes: '',
-                  status: 'scheduled',
-                });
-                setShowModal(true);
-              }}
+              onClick={() => { setEditingId(null); setFormData({ patientId: '', doctorId: '', appointmentDate: '', duration: 30, reason: '', notes: '', status: 'scheduled' }); setShowModal(true); }}
               className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition"
             >
               <Plus size={20} />
@@ -241,19 +253,15 @@ export default function AppointmentsPage() {
                     </span>
                   </td>
                   <td className="px-6 py-4 text-sm space-x-2">
-                    {(user.role === 'doctor' || user.role === 'admin' || user.role === 'receptionist') && (
-                      <button
-                        onClick={() => handleEdit(appointment)}
-                        className="text-blue-600 hover:text-blue-700 inline-flex items-center gap-1"
-                      >
+                    {(user?.role === 'doctor' || user?.role === 'admin' || user?.role === 'receptionist') && (
+                      <button onClick={() => handleEdit(appointment)}
+                        className="text-blue-600 hover:text-blue-700 inline-flex items-center gap-1">
                         <Edit size={16} />
                       </button>
                     )}
-                    {(user.role === 'admin' || user.role === 'receptionist') && (
-                      <button
-                        onClick={() => handleDelete(appointment._id)}
-                        className="text-red-600 hover:text-red-700 inline-flex items-center gap-1"
-                      >
+                    {(user?.role === 'admin' || user?.role === 'receptionist') && (
+                      <button onClick={() => handleDelete(appointment._id)}
+                        className="text-red-600 hover:text-red-700 inline-flex items-center gap-1">
                         <Trash2 size={16} />
                       </button>
                     )}
@@ -280,28 +288,20 @@ export default function AppointmentsPage() {
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Patient *</label>
-                <select
-                  value={formData.patientId}
+                <select value={formData.patientId}
                   onChange={(e) => setFormData({ ...formData, patientId: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                  required
-                >
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" required>
                   <option value="">Select Patient</option>
                   {patients.map((p) => (
-                    <option key={p._id} value={p._id}>
-                      {p.firstName} {p.lastName} ({p.patientId})
-                    </option>
+                    <option key={p._id} value={p._id}>{p.firstName} {p.lastName} ({p.patientId})</option>
                   ))}
                 </select>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Doctor *</label>
-                <select
-                  value={formData.doctorId}
+                <select value={formData.doctorId}
                   onChange={(e) => setFormData({ ...formData, doctorId: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                  required
-                >
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" required>
                   <option value="">Select Doctor</option>
                   {doctors.map((d) => (
                     <option key={d._id} value={d._id}>
@@ -312,21 +312,15 @@ export default function AppointmentsPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Date & Time *</label>
-                <input
-                  type="datetime-local"
-                  value={formData.appointmentDate}
+                <input type="datetime-local" value={formData.appointmentDate}
                   onChange={(e) => setFormData({ ...formData, appointmentDate: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                  required
-                />
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" required />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Duration (minutes)</label>
-                <select
-                  value={formData.duration}
+                <select value={formData.duration}
                   onChange={(e) => setFormData({ ...formData, duration: parseInt(e.target.value) })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                >
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
                   <option value={15}>15 minutes</option>
                   <option value={30}>30 minutes</option>
                   <option value={45}>45 minutes</option>
@@ -336,31 +330,23 @@ export default function AppointmentsPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Reason for Visit</label>
-                <input
-                  type="text"
-                  value={formData.reason}
+                <input type="text" value={formData.reason}
                   onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                  placeholder="e.g., Annual checkup, Follow-up, Consultation"
-                />
+                  placeholder="e.g., Annual checkup, Follow-up, Consultation" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Notes</label>
-                <textarea
-                  value={formData.notes}
+                <textarea value={formData.notes}
                   onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                  rows="2"
-                />
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" rows={2} />
               </div>
               {editingId && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-                  <select
-                    value={formData.status}
+                  <select value={formData.status}
                     onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                  >
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
                     <option value="scheduled">Scheduled</option>
                     <option value="completed">Completed</option>
                     <option value="cancelled">Cancelled</option>
@@ -369,17 +355,12 @@ export default function AppointmentsPage() {
                 </div>
               )}
               <div className="flex gap-3 pt-4 border-t">
-                <button
-                  type="submit"
-                  className="flex-1 bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 transition font-medium"
-                >
+                <button type="submit"
+                  className="flex-1 bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 transition font-medium">
                   {editingId ? 'Update' : 'Book Appointment'}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setShowModal(false)}
-                  className="flex-1 bg-gray-300 text-gray-800 py-2 rounded-lg hover:bg-gray-400 transition font-medium"
-                >
+                <button type="button" onClick={() => setShowModal(false)}
+                  className="flex-1 bg-gray-300 text-gray-800 py-2 rounded-lg hover:bg-gray-400 transition font-medium">
                   Cancel
                 </button>
               </div>
@@ -389,4 +370,6 @@ export default function AppointmentsPage() {
       )}
     </div>
   );
-}
+};
+
+export default AppointmentsPage;
