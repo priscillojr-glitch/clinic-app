@@ -7,6 +7,7 @@ const emptyForm = {
   firstName: '',
   lastName: '',
   email: '',
+  password: '',
   phone: '',
   dateOfBirth: '',
   gender: '',
@@ -255,14 +256,30 @@ export default function PatientsPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Email {!editingId && '*'}</label>
                     <input
                       type="email"
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                      required={!editingId}
                     />
                   </div>
+                  {!editingId && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Login Password *</label>
+                      <input
+                        type="password"
+                        value={formData.password}
+                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                        required
+                        minLength={6}
+                        placeholder="Min 6 characters"
+                      />
+                      <p className="text-xs text-gray-500 mt-1">Patient will use their email and this password to log in</p>
+                    </div>
+                  )}
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
                     <input

@@ -4,6 +4,7 @@ const { apiCall } = require('../utils/apiClient');
 const router = express.Router();
 
 const PATIENT_SERVICE = process.env.PATIENT_SERVICE_URL;
+const AUTH_SERVICE = process.env.AUTH_SERVICE_URL;
 
 router.get('/', async (req, res) => {
   const token = req.headers.authorization?.split(' ')[1];
@@ -29,7 +30,35 @@ router.get('/:id', async (req, res) => {
 
 router.post('/', async (req, res) => {
   const token = req.headers.authorization?.split(' ')[1];
-  const result = await apiCall('POST', `${PATIENT_SERVICE}/api/patients`, req.body, token);
+  const { password, firstName, lastName, email, phone, ...patientData } = req.body;
+
+  // Step 1: Create a User account in auth-service so the patient can log in
+  let userId;
+  if (email && password) {
+    const userResult = await apiCall('POST', `${AUTH_SERVICE}/api/auth/register`, {
+      firstName,
+      lastName,
+      email,
+      password,
+      phone,
+      role: 'patient',
+    });
+
+    if (!userResult.success) {
+      return res.status(userResult.status).json({ message: userResult.error || 'Failed to create user account' });
+    }
+    userId = userResult.data.user?.id;
+  }
+
+  // Step 2: Create the Patient record in patient-service
+  const result = await apiCall('POST', `${PATIENT_SERVICE}/api/patients`, {
+    ...patientData,
+    firstName,
+    lastName,
+    email,
+    phone,
+    userId,
+  }, token);
   
   if (result.success) {
     return res.status(201).json(result.data);
