@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { appointmentService, patientService, authService } from '../services/api';
-import { Plus, Trash2, Edit, AlertCircle, Search, X } from 'lucide-react';
+import { Plus, Trash2, Edit, AlertCircle, Search, X, CalendarDays, List, CheckCircle, PlayCircle, XCircle, UserCheck } from 'lucide-react';
 
 interface Patient {
   _id: string;
@@ -49,6 +49,8 @@ const AppointmentsPage: React.FC = () => {
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
+  const [calendarDate, setCalendarDate] = useState(new Date());
   const [formData, setFormData] = useState<AppointmentFormData>({
     patientId: '',
     doctorId: '',
@@ -176,11 +178,73 @@ const AppointmentsPage: React.FC = () => {
   const getStatusBadge = (status: string): string => {
     const styles: Record<string, string> = {
       scheduled: 'bg-blue-100 text-blue-700',
+      'checked-in': 'bg-cyan-100 text-cyan-700',
+      'in-progress': 'bg-yellow-100 text-yellow-700',
       completed: 'bg-green-100 text-green-700',
       cancelled: 'bg-red-100 text-red-700',
       'no-show': 'bg-gray-100 text-gray-700',
+      'follow-up': 'bg-purple-100 text-purple-700',
     };
     return styles[status] || 'bg-gray-100 text-gray-700';
+  };
+
+  const handleStatusChange = async (id: string, newStatus: string) => {
+    try {
+      await appointmentService.updateStatus(id, newStatus);
+      fetchAppointments();
+      setError('');
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to update status');
+    }
+  };
+
+  const getStatusActions = (status: string): { label: string; newStatus: string; icon: React.ReactNode; color: string }[] => {
+    const actions: Record<string, { label: string; newStatus: string; icon: React.ReactNode; color: string }[]> = {
+      scheduled: [
+        { label: 'Check In', newStatus: 'checked-in', icon: <UserCheck size={14} />, color: 'bg-cyan-600 hover:bg-cyan-700' },
+        { label: 'Cancel', newStatus: 'cancelled', icon: <XCircle size={14} />, color: 'bg-red-600 hover:bg-red-700' },
+      ],
+      'checked-in': [
+        { label: 'Start', newStatus: 'in-progress', icon: <PlayCircle size={14} />, color: 'bg-yellow-600 hover:bg-yellow-700' },
+        { label: 'Cancel', newStatus: 'cancelled', icon: <XCircle size={14} />, color: 'bg-red-600 hover:bg-red-700' },
+      ],
+      'in-progress': [
+        { label: 'Complete', newStatus: 'completed', icon: <CheckCircle size={14} />, color: 'bg-green-600 hover:bg-green-700' },
+      ],
+      cancelled: [
+        { label: 'Reschedule', newStatus: 'scheduled', icon: <CalendarDays size={14} />, color: 'bg-blue-600 hover:bg-blue-700' },
+      ],
+      'no-show': [
+        { label: 'Reschedule', newStatus: 'scheduled', icon: <CalendarDays size={14} />, color: 'bg-blue-600 hover:bg-blue-700' },
+      ],
+      'follow-up': [
+        { label: 'Reschedule', newStatus: 'scheduled', icon: <CalendarDays size={14} />, color: 'bg-blue-600 hover:bg-blue-700' },
+      ],
+    };
+    return actions[status] || [];
+  };
+
+  // Calendar helpers
+  const getDaysInMonth = (date: Date): Date[] => {
+    const year = date.getFullYear();
+    const month = date.getMonth();
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    const days: Date[] = [];
+    // Pad from previous month
+    for (let i = 0; i < firstDay.getDay(); i++) {
+      days.push(new Date(year, month, -firstDay.getDay() + i + 1));
+    }
+    for (let d = 1; d <= lastDay.getDate(); d++) {
+      days.push(new Date(year, month, d));
+    }
+    return days;
+  };
+
+  const getAppointmentsForDate = (date: Date): Appointment[] => {
+    return filteredAppointments.filter(
+      (a) => new Date(a.appointmentDate).toDateString() === date.toDateString()
+    );
   };
 
   return (
@@ -188,6 +252,16 @@ const AppointmentsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
         <h1 className="text-3xl font-bold text-gray-800">Appointments</h1>
         <div className="flex items-center gap-4">
+          <div className="flex bg-gray-200 rounded-lg p-1">
+            <button onClick={() => setViewMode('list')}
+              className={`px-3 py-1 rounded-md text-sm flex items-center gap-1 ${viewMode === 'list' ? 'bg-white shadow font-medium' : 'text-gray-600'}`}>
+              <List size={16} /> List
+            </button>
+            <button onClick={() => setViewMode('calendar')}
+              className={`px-3 py-1 rounded-md text-sm flex items-center gap-1 ${viewMode === 'calendar' ? 'bg-white shadow font-medium' : 'text-gray-600'}`}>
+              <CalendarDays size={16} /> Calendar
+            </button>
+          </div>
           <div className="relative">
             <Search size={18} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
             <input type="text" placeholder="Search appointments..." value={searchTerm}
@@ -220,6 +294,43 @@ const AppointmentsPage: React.FC = () => {
       ) : filteredAppointments.length === 0 ? (
         <div className="bg-white rounded-lg shadow-md p-8 text-center">
           <p className="text-gray-500">{searchTerm ? 'No appointments match your search' : 'No appointments found'}</p>
+        </div>
+      ) : viewMode === 'calendar' ? (
+        /* Calendar View */
+        <div className="bg-white rounded-lg shadow-md p-6">
+          <div className="flex items-center justify-between mb-4">
+            <button onClick={() => setCalendarDate(new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1, 1))}
+              className="px-3 py-1 bg-gray-200 rounded hover:bg-gray-300">&lt;</button>
+            <h2 className="text-lg font-semibold">
+              {calendarDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+            </h2>
+            <button onClick={() => setCalendarDate(new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 1))}
+              className="px-3 py-1 bg-gray-200 rounded hover:bg-gray-300">&gt;</button>
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+              <div key={d} className="text-center text-sm font-medium text-gray-500 py-2">{d}</div>
+            ))}
+            {getDaysInMonth(calendarDate).map((date, i) => {
+              const dayAppts = getAppointmentsForDate(date);
+              const isCurrentMonth = date.getMonth() === calendarDate.getMonth();
+              const isToday = date.toDateString() === new Date().toDateString();
+              return (
+                <div key={i} className={`min-h-[80px] border rounded p-1 ${isCurrentMonth ? 'bg-white' : 'bg-gray-50'} ${isToday ? 'border-blue-500 border-2' : 'border-gray-200'}`}>
+                  <p className={`text-xs font-medium ${isCurrentMonth ? 'text-gray-700' : 'text-gray-400'}`}>{date.getDate()}</p>
+                  {dayAppts.slice(0, 3).map((apt) => (
+                    <div key={apt._id} className={`text-xs px-1 py-0.5 mt-0.5 rounded truncate ${getStatusBadge(apt.status)}`}
+                      title={`${getPatientName(apt)} — ${apt.reason || 'No reason'}`}>
+                      {new Date(apt.appointmentDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} {getPatientName(apt).split(' ')[0]}
+                    </div>
+                  ))}
+                  {dayAppts.length > 3 && (
+                    <p className="text-xs text-gray-500 mt-0.5">+{dayAppts.length - 3} more</p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       ) : (
         <div className="bg-white rounded-lg shadow-md overflow-x-auto">
@@ -254,10 +365,20 @@ const AppointmentsPage: React.FC = () => {
                   </td>
                   <td className="px-6 py-4 text-sm space-x-2">
                     {(user?.role === 'doctor' || user?.role === 'admin' || user?.role === 'receptionist') && (
-                      <button onClick={() => handleEdit(appointment)}
-                        className="text-blue-600 hover:text-blue-700 inline-flex items-center gap-1">
-                        <Edit size={16} />
-                      </button>
+                      <>
+                        {getStatusActions(appointment.status).map((action) => (
+                          <button key={action.newStatus}
+                            onClick={() => handleStatusChange(appointment._id, action.newStatus)}
+                            className={`${action.color} text-white px-2 py-1 rounded text-xs inline-flex items-center gap-1 mr-1`}
+                            title={action.label}>
+                            {action.icon} {action.label}
+                          </button>
+                        ))}
+                        <button onClick={() => handleEdit(appointment)}
+                          className="text-blue-600 hover:text-blue-700 inline-flex items-center gap-1">
+                          <Edit size={16} />
+                        </button>
+                      </>
                     )}
                     {(user?.role === 'admin' || user?.role === 'receptionist') && (
                       <button onClick={() => handleDelete(appointment._id)}
@@ -348,9 +469,12 @@ const AppointmentsPage: React.FC = () => {
                     onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
                     <option value="scheduled">Scheduled</option>
+                    <option value="checked-in">Checked In</option>
+                    <option value="in-progress">In Progress</option>
                     <option value="completed">Completed</option>
                     <option value="cancelled">Cancelled</option>
                     <option value="no-show">No-show</option>
+                    <option value="follow-up">Follow-up</option>
                   </select>
                 </div>
               )}

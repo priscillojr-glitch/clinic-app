@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { billingService, patientService } from '../services/api';
-import { Plus, AlertCircle, DollarSign, Search, Trash2, X } from 'lucide-react';
+import { Plus, AlertCircle, DollarSign, Search, Trash2, X, Printer } from 'lucide-react';
 
 interface ServiceLine {
   serviceDescription: string;
@@ -180,6 +180,58 @@ const BillingPage: React.FC = () => {
     );
   });
 
+  const printInvoice = (invoice: Invoice) => {
+    const patientName = getPatientName(invoice);
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+    printWindow.document.write(`
+      <html><head><title>Invoice ${invoice.invoiceNumber}</title>
+      <style>
+        body { font-family: Arial, sans-serif; padding: 40px; max-width: 800px; margin: 0 auto; }
+        h1 { color: #1e40af; border-bottom: 2px solid #1e40af; padding-bottom: 10px; }
+        .header { display: flex; justify-content: space-between; margin-bottom: 30px; }
+        table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        th { background-color: #f3f4f6; font-weight: bold; }
+        .totals { text-align: right; margin-top: 20px; }
+        .totals p { margin: 5px 0; }
+        .status { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 14px; font-weight: bold; }
+        .paid { background: #dcfce7; color: #166534; }
+        .pending { background: #ffedd5; color: #9a3412; }
+        @media print { body { padding: 20px; } }
+      </style></head><body>
+      <h1>INVOICE</h1>
+      <div class="header">
+        <div>
+          <p><strong>Invoice #:</strong> ${invoice.invoiceNumber}</p>
+          <p><strong>Patient:</strong> ${patientName}</p>
+          <p><strong>Due Date:</strong> ${invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString() : 'N/A'}</p>
+        </div>
+        <div>
+          <p><strong>Status:</strong> <span class="status ${invoice.status === 'paid' ? 'paid' : 'pending'}">${invoice.status.toUpperCase()}</span></p>
+        </div>
+      </div>
+      <table>
+        <thead><tr><th>Service</th><th>Qty</th><th>Unit Price</th><th>Total</th></tr></thead>
+        <tbody>
+          ${(invoice.services || []).map((s: ServiceLine) => `
+            <tr><td>${s.serviceDescription}</td><td>${s.quantity}</td><td>$${(s.unitPrice || 0).toFixed(2)}</td><td>$${(s.totalPrice || 0).toFixed(2)}</td></tr>
+          `).join('')}
+        </tbody>
+      </table>
+      <div class="totals">
+        <p><strong>Total Amount:</strong> $${(invoice.totalAmount || 0).toFixed(2)}</p>
+        <p><strong>Amount Paid:</strong> $${(invoice.amountPaid || 0).toFixed(2)}</p>
+        <p style="font-size: 18px;"><strong>Balance Due:</strong> $${((invoice.totalAmount || 0) - (invoice.amountPaid || 0)).toFixed(2)}</p>
+      </div>
+      <hr style="margin-top: 40px;" />
+      <p style="text-align: center; color: #666; font-size: 12px;">Clinic Management System — Thank you for your payment</p>
+      </body></html>
+    `);
+    printWindow.document.close();
+    printWindow.print();
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
@@ -252,7 +304,11 @@ const BillingPage: React.FC = () => {
                       {invoice.status}
                     </span>
                   </td>
-                  <td className="px-6 py-4 text-sm">
+                  <td className="px-6 py-4 text-sm space-x-2">
+                    <button onClick={() => printInvoice(invoice)}
+                      className="flex items-center gap-1 bg-gray-600 text-white px-3 py-1 rounded-lg hover:bg-gray-700 transition text-xs inline-flex">
+                      <Printer size={14} /> PDF
+                    </button>
                     {invoice.status !== 'paid' && invoice.status !== 'cancelled' && (user?.role === 'admin' || user?.role === 'receptionist') && (
                       <button onClick={() => { setSelectedInvoice(invoice); setPaymentData({ amountPaid: '', paymentMethod: 'cash' }); setShowPaymentModal(true); }}
                         className="flex items-center gap-1 bg-green-600 text-white px-3 py-1 rounded-lg hover:bg-green-700 transition text-xs">

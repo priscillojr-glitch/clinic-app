@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Users, Calendar, Activity, DollarSign } from 'lucide-react';
-import { patientService, appointmentService, billingService } from '../services/api';
+import { Users, Calendar, Activity, DollarSign, Clock, CheckCircle, AlertTriangle, Stethoscope } from 'lucide-react';
+import { patientService, appointmentService, billingService, medicalRecordService, inventoryService } from '../services/api';
 
 import { LucideIcon } from 'lucide-react';
 
@@ -37,6 +37,16 @@ interface Appointment {
   appointmentDate: string;
   status: string;
   reason?: string;
+  patientId?: any;
+  doctorId?: any;
+}
+
+interface LowStockItem {
+  _id: string;
+  name: string;
+  quantity: number;
+  minStockLevel: number;
+  category: string;
 }
 
 const DashboardPage: React.FC = () => {
@@ -48,22 +58,54 @@ const DashboardPage: React.FC = () => {
     pendingBilling: 0,
   });
   const [recentAppointments, setRecentAppointments] = useState<Appointment[]>([]);
+  const [myUpcoming, setMyUpcoming] = useState<Appointment[]>([]);
+  const [todayCheckins, setTodayCheckins] = useState<Appointment[]>([]);
+  const [lowStockItems, setLowStockItems] = useState<LowStockItem[]>([]);
+  const [completedToday, setCompletedToday] = useState(0);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchStats = async () => {
       try {
+        const today = new Date().toDateString();
+
         if (user?.role === 'admin' || user?.role === 'receptionist' || user?.role === 'doctor') {
           const patients = await patientService.getAll();
           setStats((prev) => ({ ...prev, patients: patients.data.length }));
 
-          const appointments = await appointmentService.getAll();
-          const today = new Date().toDateString();
+          let appointments: any;
+          if (user?.role === 'doctor') {
+            appointments = await appointmentService.getByDoctor(user.id);
+          } else {
+            appointments = await appointmentService.getAll();
+          }
           const todayCount = appointments.data.filter(
             (a: Appointment) => new Date(a.appointmentDate).toDateString() === today && a.status === 'scheduled'
           ).length;
+          const completedCount = appointments.data.filter(
+            (a: Appointment) => new Date(a.appointmentDate).toDateString() === today && a.status === 'completed'
+          ).length;
+          setCompletedToday(completedCount);
           setStats((prev) => ({ ...prev, appointments: appointments.data.length, todayAppointments: todayCount }));
           setRecentAppointments(appointments.data.slice(0, 5));
+
+          // Doctor: upcoming appointments
+          if (user?.role === 'doctor') {
+            const upcoming = appointments.data
+              .filter((a: Appointment) => new Date(a.appointmentDate) >= new Date() && a.status === 'scheduled')
+              .sort((a: Appointment, b: Appointment) => new Date(a.appointmentDate).getTime() - new Date(b.appointmentDate).getTime())
+              .slice(0, 5);
+            setMyUpcoming(upcoming);
+          }
+
+          // Receptionist: today's check-ins
+          if (user?.role === 'receptionist' || user?.role === 'admin') {
+            const checkins = appointments.data.filter(
+              (a: Appointment) => new Date(a.appointmentDate).toDateString() === today &&
+                (a.status === 'scheduled' || a.status === 'checked-in')
+            );
+            setTodayCheckins(checkins);
+          }
 
           try {
             const invoices = await billingService.getAll();
@@ -73,6 +115,17 @@ const DashboardPage: React.FC = () => {
             setStats((prev) => ({ ...prev, pendingBilling: pending }));
           } catch {
             // billing access may be restricted for doctors
+          }
+
+          // Admin: low stock alerts
+          if (user?.role === 'admin') {
+            try {
+              const inv = await inventoryService.getAll();
+              const low = inv.data.filter((item: LowStockItem) => item.quantity <= item.minStockLevel);
+              setLowStockItems(low.slice(0, 5));
+            } catch {
+              // inventory may not be available
+            }
           }
         } else if (user?.role === 'patient') {
           const appointments = await appointmentService.getByPatient(user.id);
@@ -158,6 +211,114 @@ const DashboardPage: React.FC = () => {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* Doctor: Upcoming Appointments Widget */}
+      {user?.role === 'doctor' && myUpcoming.length > 0 && (
+        <div className="bg-white rounded-lg shadow-md mt-6">
+          <div className="px-6 py-4 border-b border-gray-200 flex items-center gap-2">
+            <Stethoscope size={20} className="text-purple-600" />
+            <h2 className="text-lg font-semibold text-gray-800">My Upcoming Appointments</h2>
+          </div>
+          <div className="p-4 space-y-3">
+            {myUpcoming.map((apt) => (
+              <div key={apt._id} className="flex items-center justify-between p-3 bg-purple-50 rounded-lg">
+                <div>
+                  <p className="font-medium text-gray-800">
+                    {apt.patientId?.firstName ? `${apt.patientId.firstName} ${apt.patientId.lastName}` : apt.appointmentId}
+                  </p>
+                  <p className="text-sm text-gray-500">{apt.reason || 'No reason specified'}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-medium text-purple-700">
+                    {new Date(apt.appointmentDate).toLocaleDateString()}
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    {new Date(apt.appointmentDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Doctor: Completed Today */}
+      {user?.role === 'doctor' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+          <div className="bg-white rounded-lg shadow-md p-6 flex items-center gap-4">
+            <div className="p-3 rounded-lg bg-green-600">
+              <CheckCircle size={24} className="text-white" />
+            </div>
+            <div>
+              <p className="text-gray-600 text-sm">Completed Today</p>
+              <p className="text-2xl font-bold text-gray-800">{completedToday}</p>
+            </div>
+          </div>
+          <div className="bg-white rounded-lg shadow-md p-6 flex items-center gap-4">
+            <div className="p-3 rounded-lg bg-blue-600">
+              <Clock size={24} className="text-white" />
+            </div>
+            <div>
+              <p className="text-gray-600 text-sm">Remaining Today</p>
+              <p className="text-2xl font-bold text-gray-800">{stats.todayAppointments}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Receptionist: Today's Check-in Queue */}
+      {(user?.role === 'receptionist' || user?.role === 'admin') && todayCheckins.length > 0 && (
+        <div className="bg-white rounded-lg shadow-md mt-6">
+          <div className="px-6 py-4 border-b border-gray-200 flex items-center gap-2">
+            <Clock size={20} className="text-green-600" />
+            <h2 className="text-lg font-semibold text-gray-800">Today's Check-in Queue ({todayCheckins.length})</h2>
+          </div>
+          <div className="p-4 space-y-3">
+            {todayCheckins.map((apt) => (
+              <div key={apt._id} className="flex items-center justify-between p-3 bg-green-50 rounded-lg">
+                <div>
+                  <p className="font-medium text-gray-800">
+                    {apt.patientId?.firstName ? `${apt.patientId.firstName} ${apt.patientId.lastName}` : apt.appointmentId}
+                  </p>
+                  <p className="text-sm text-gray-500">
+                    {new Date(apt.appointmentDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    {' — '}{apt.reason || 'No reason'}
+                  </p>
+                </div>
+                <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                  apt.status === 'checked-in' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'
+                }`}>
+                  {apt.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Admin: Low Stock Alerts */}
+      {user?.role === 'admin' && lowStockItems.length > 0 && (
+        <div className="bg-white rounded-lg shadow-md mt-6">
+          <div className="px-6 py-4 border-b border-gray-200 flex items-center gap-2">
+            <AlertTriangle size={20} className="text-orange-600" />
+            <h2 className="text-lg font-semibold text-gray-800">Low Stock Alerts</h2>
+          </div>
+          <div className="p-4 space-y-3">
+            {lowStockItems.map((item) => (
+              <div key={item._id} className="flex items-center justify-between p-3 bg-orange-50 rounded-lg">
+                <div>
+                  <p className="font-medium text-gray-800">{item.name}</p>
+                  <p className="text-sm text-gray-500 capitalize">{item.category}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-bold text-red-600">{item.quantity} remaining</p>
+                  <p className="text-xs text-gray-500">Min: {item.minStockLevel}</p>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}

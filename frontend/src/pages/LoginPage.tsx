@@ -97,8 +97,8 @@ const LoginPage: React.FC = () => {
             <p className="text-xs text-gray-500 mb-3 font-medium">Demo Credentials:</p>
             <div className="space-y-2 text-xs text-gray-600">
               <p><strong>Admin:</strong> admin@clinic.com / admin123</p>
-              <p><strong>Doctor:</strong> doctor@clinic.com / doc123</p>
-              <p><strong>Patient:</strong> patient@clinic.com / pat123</p>
+              <p><strong>Doctor:</strong> doctor@clinic.com / doctor123</p>
+              <p><strong>Patient:</strong> patient@clinic.com / patient123</p>
             </div>
           </div>
         </div>

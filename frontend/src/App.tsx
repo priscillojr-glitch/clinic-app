@@ -11,6 +11,14 @@ import DashboardPage from './pages/DashboardPage';
 import PatientsPage from './pages/PatientsPage';
 import AppointmentsPage from './pages/AppointmentsPage';
 import BillingPage from './pages/BillingPage';
+import MedicalRecordsPage from './pages/MedicalRecordsPage';
+import PrescriptionsPage from './pages/PrescriptionsPage';
+import LabResultsPage from './pages/LabResultsPage';
+import SchedulePage from './pages/SchedulePage';
+import InventoryPage from './pages/InventoryPage';
+import AnalyticsPage from './pages/AnalyticsPage';
+import AuditLogPage from './pages/AuditLogPage';
+import PatientPortalPage from './pages/PatientPortalPage';
 
 const App: React.FC = () => {
   return (
@@ -50,6 +58,70 @@ const App: React.FC = () => {
               element={
                 <ProtectedRoute>
                   <BillingPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/medical-records"
+              element={
+                <ProtectedRoute>
+                  <MedicalRecordsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/prescriptions"
+              element={
+                <ProtectedRoute>
+                  <PrescriptionsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/lab-results"
+              element={
+                <ProtectedRoute>
+                  <LabResultsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/schedules"
+              element={
+                <ProtectedRoute>
+                  <SchedulePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/inventory"
+              element={
+                <ProtectedRoute>
+                  <InventoryPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/analytics"
+              element={
+                <ProtectedRoute>
+                  <AnalyticsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/audit-logs"
+              element={
+                <ProtectedRoute>
+                  <AuditLogPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/portal"
+              element={
+                <ProtectedRoute>
+                  <PatientPortalPage />
                 </ProtectedRoute>
               }
             />

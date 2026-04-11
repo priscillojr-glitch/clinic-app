@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { LogOut, Menu, X, Home, Users, Calendar, FileText } from 'lucide-react';
+import { LogOut, Menu, X, Home, Users, Calendar, FileText, Stethoscope, Pill, TestTube2, Clock, Package, BarChart3, Shield, UserCircle } from 'lucide-react';
 
 const Navbar: React.FC = () => {
   const { user, logout } = useAuth();
@@ -15,6 +15,8 @@ const Navbar: React.FC = () => {
 
   if (!user) return null;
 
+  const isStaff = user.role === 'admin' || user.role === 'receptionist' || user.role === 'doctor' || user.role === 'nurse';
+
   return (
     <nav className="bg-white shadow-md">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -27,27 +29,75 @@ const Navbar: React.FC = () => {
           </Link>
 
           {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center gap-8">
-            <Link to="/dashboard" className="flex items-center gap-2 text-gray-700 hover:text-blue-600 transition">
-              <Home size={20} />
+          <div className="hidden md:flex items-center gap-6">
+            <Link to="/dashboard" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
+              <Home size={18} />
               <span>Dashboard</span>
             </Link>
             {(user.role === 'admin' || user.role === 'receptionist' || user.role === 'doctor') && (
-              <Link to="/patients" className="flex items-center gap-2 text-gray-700 hover:text-blue-600 transition">
-                <Users size={20} />
+              <Link to="/patients" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
+                <Users size={18} />
                 <span>Patients</span>
               </Link>
             )}
-            {(user.role === 'admin' || user.role === 'receptionist' || user.role === 'doctor' || user.role === 'patient') && (
-              <Link to="/appointments" className="flex items-center gap-2 text-gray-700 hover:text-blue-600 transition">
-                <Calendar size={20} />
+            {(user.role !== 'nurse') && (
+              <Link to="/appointments" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
+                <Calendar size={18} />
                 <span>Appointments</span>
               </Link>
             )}
             {(user.role === 'admin' || user.role === 'receptionist' || user.role === 'patient') && (
-              <Link to="/billing" className="flex items-center gap-2 text-gray-700 hover:text-blue-600 transition">
-                <FileText size={20} />
+              <Link to="/billing" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
+                <FileText size={18} />
                 <span>Billing</span>
+              </Link>
+            )}
+            {(user.role === 'admin' || user.role === 'doctor' || user.role === 'nurse') && (
+              <Link to="/medical-records" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
+                <Stethoscope size={18} />
+                <span>Records</span>
+              </Link>
+            )}
+            {(user.role === 'admin' || user.role === 'doctor') && (
+              <Link to="/prescriptions" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
+                <Pill size={18} />
+                <span>Rx</span>
+              </Link>
+            )}
+            {(user.role === 'admin' || user.role === 'doctor' || user.role === 'nurse') && (
+              <Link to="/lab-results" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
+                <TestTube2 size={18} />
+                <span>Lab</span>
+              </Link>
+            )}
+            {isStaff && (
+              <Link to="/schedules" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
+                <Clock size={18} />
+                <span>Schedules</span>
+              </Link>
+            )}
+            {(user.role === 'admin' || user.role === 'nurse') && (
+              <Link to="/inventory" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
+                <Package size={18} />
+                <span>Inventory</span>
+              </Link>
+            )}
+            {user.role === 'admin' && (
+              <>
+                <Link to="/analytics" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
+                  <BarChart3 size={18} />
+                  <span>Analytics</span>
+                </Link>
+                <Link to="/audit-logs" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
+                  <Shield size={18} />
+                  <span>Audit</span>
+                </Link>
+              </>
+            )}
+            {user.role === 'patient' && (
+              <Link to="/portal" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
+                <UserCircle size={18} />
+                <span>My Portal</span>
               </Link>
             )}
           </div>
@@ -81,22 +131,62 @@ const Navbar: React.FC = () => {
         {/* Mobile Navigation */}
         {menuOpen && (
           <div className="md:hidden pb-4 border-t">
-            <Link to="/dashboard" className="block py-2 text-gray-700 hover:text-blue-600">
+            <Link to="/dashboard" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
               Dashboard
             </Link>
             {(user.role === 'admin' || user.role === 'receptionist' || user.role === 'doctor') && (
-              <Link to="/patients" className="block py-2 text-gray-700 hover:text-blue-600">
+              <Link to="/patients" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
                 Patients
               </Link>
             )}
-            {(user.role === 'admin' || user.role === 'receptionist' || user.role === 'doctor' || user.role === 'patient') && (
-              <Link to="/appointments" className="block py-2 text-gray-700 hover:text-blue-600">
+            {(user.role !== 'nurse') && (
+              <Link to="/appointments" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
                 Appointments
               </Link>
             )}
             {(user.role === 'admin' || user.role === 'receptionist' || user.role === 'patient') && (
-              <Link to="/billing" className="block py-2 text-gray-700 hover:text-blue-600">
+              <Link to="/billing" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
                 Billing
+              </Link>
+            )}
+            {(user.role === 'admin' || user.role === 'doctor' || user.role === 'nurse') && (
+              <Link to="/medical-records" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
+                Medical Records
+              </Link>
+            )}
+            {(user.role === 'admin' || user.role === 'doctor') && (
+              <Link to="/prescriptions" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
+                Prescriptions
+              </Link>
+            )}
+            {(user.role === 'admin' || user.role === 'doctor' || user.role === 'nurse') && (
+              <Link to="/lab-results" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
+                Lab Results
+              </Link>
+            )}
+            {isStaff && (
+              <Link to="/schedules" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
+                Schedules
+              </Link>
+            )}
+            {(user.role === 'admin' || user.role === 'nurse') && (
+              <Link to="/inventory" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
+                Inventory
+              </Link>
+            )}
+            {user.role === 'admin' && (
+              <>
+                <Link to="/analytics" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
+                  Analytics
+                </Link>
+                <Link to="/audit-logs" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
+                  Audit Logs
+                </Link>
+              </>
+            )}
+            {user.role === 'patient' && (
+              <Link to="/portal" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
+                My Portal
               </Link>
             )}
             <button

@@ -63,6 +63,44 @@ router.put('/:id', auth, authorize('doctor', 'receptionist', 'admin'), async (re
   }
 });
 
+// Status workflow transition
+router.put('/:id/status', auth, authorize('doctor', 'receptionist', 'admin'), async (req, res) => {
+  try {
+    const { status } = req.body;
+    const validTransitions = {
+      'scheduled': ['checked-in', 'cancelled', 'no-show'],
+      'checked-in': ['in-progress', 'cancelled'],
+      'in-progress': ['completed', 'cancelled'],
+      'completed': ['follow-up'],
+      'cancelled': ['scheduled'],
+      'no-show': ['scheduled'],
+      'follow-up': ['scheduled']
+    };
+
+    const appointment = await Appointment.findById(req.params.id);
+    if (!appointment) return res.status(404).json({ message: 'Appointment not found' });
+
+    const allowed = validTransitions[appointment.status] || [];
+    if (!allowed.includes(status)) {
+      return res.status(400).json({ 
+        message: `Cannot transition from '${appointment.status}' to '${status}'. Allowed: ${allowed.join(', ')}` 
+      });
+    }
+
+    appointment.status = status;
+    if (status === 'completed') {
+      appointment.completedAt = new Date();
+    }
+    if (status === 'checked-in') {
+      appointment.checkedInAt = new Date();
+    }
+    await appointment.save();
+    res.json(appointment);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
 // Delete appointment
 router.delete('/:id', auth, authorize('receptionist', 'admin'), async (req, res) => {
   try {

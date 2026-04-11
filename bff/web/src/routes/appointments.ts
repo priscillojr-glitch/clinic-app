@@ -59,6 +59,13 @@ router.put('/:id', async (req: Request, res: Response) => {
   res.status(result.status!).json({ message: result.error });
 });
 
+router.put('/:id/status', async (req: Request, res: Response) => {
+  const token = req.headers.authorization?.split(' ')[1];
+  const result = await apiCall('PUT', `${APPOINTMENT_SERVICE}/api/appointments/${req.params.id}/status`, req.body, token);
+  if (result.success) return res.json(result.data);
+  res.status(result.status!).json({ message: result.error });
+});
+
 router.delete('/:id', async (req: Request, res: Response) => {
   const token = req.headers.authorization?.split(' ')[1];
   const result = await apiCall('DELETE', `${APPOINTMENT_SERVICE}/api/appointments/${req.params.id}`, null, token);

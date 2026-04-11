@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { patientService } from '../services/api';
-import { Plus, Trash2, Edit, AlertCircle, Search, X } from 'lucide-react';
+import { Plus, Trash2, Edit, AlertCircle, Search, X, Filter } from 'lucide-react';
 
 interface EmergencyContact {
   name: string;
@@ -84,6 +84,8 @@ const PatientsPage: React.FC = () => {
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [genderFilter, setGenderFilter] = useState('');
+  const [bloodTypeFilter, setBloodTypeFilter] = useState('');
   const [formData, setFormData] = useState<PatientFormData>(emptyForm);
 
   useEffect(() => {
@@ -166,20 +168,22 @@ const PatientsPage: React.FC = () => {
 
   const filteredPatients = patients.filter((p) => {
     const term = searchTerm.toLowerCase();
-    return (
+    const matchesSearch =
       (p.firstName || '').toLowerCase().includes(term) ||
       (p.lastName || '').toLowerCase().includes(term) ||
       (p.email || '').toLowerCase().includes(term) ||
       (p.patientId || '').toLowerCase().includes(term) ||
-      (p.phone || '').includes(term)
-    );
+      (p.phone || '').includes(term);
+    const matchesGender = !genderFilter || p.gender === genderFilter;
+    const matchesBlood = !bloodTypeFilter || p.bloodType === bloodTypeFilter;
+    return matchesSearch && matchesGender && matchesBlood;
   });
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8">
         <h1 className="text-3xl font-bold text-gray-800">Patients</h1>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 flex-wrap">
           <div className="relative">
             <Search size={18} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
             <input
@@ -190,6 +194,26 @@ const PatientsPage: React.FC = () => {
               className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
             />
           </div>
+          <select value={genderFilter} onChange={(e) => setGenderFilter(e.target.value)}
+            className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+            <option value="">All Genders</option>
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+            <option value="other">Other</option>
+          </select>
+          <select value={bloodTypeFilter} onChange={(e) => setBloodTypeFilter(e.target.value)}
+            className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+            <option value="">All Blood Types</option>
+            {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((bt) => (
+              <option key={bt} value={bt}>{bt}</option>
+            ))}
+          </select>
+          {(genderFilter || bloodTypeFilter) && (
+            <button onClick={() => { setGenderFilter(''); setBloodTypeFilter(''); }}
+              className="text-sm text-gray-500 hover:text-gray-700 flex items-center gap-1">
+              <X size={14} /> Clear filters
+            </button>
+          )}
           {(user?.role === 'admin' || user?.role === 'receptionist') && (
             <button
               onClick={() => { setEditingId(null); setFormData(emptyForm); setShowModal(true); }}

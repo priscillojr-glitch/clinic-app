@@ -92,6 +92,44 @@ services:
       - clinic-network
     restart: unless-stopped
 
+  # Medical Service
+  medical-service:
+    build:
+      context: .
+      dockerfile: ./services/medical-service/Dockerfile
+    container_name: clinic-medical-service
+    ports:
+      - "5005:5005"
+    environment:
+      PORT: 5005
+      MONGODB_URI: mongodb://mongodb:27017/clinic-medical
+      AUTH_SERVICE_URL: http://auth-service:5001/api/auth
+      NODE_ENV: development
+    depends_on:
+      - auth-service
+    networks:
+      - clinic-network
+    restart: unless-stopped
+
+  # Inventory Service
+  inventory-service:
+    build:
+      context: .
+      dockerfile: ./services/inventory-service/Dockerfile
+    container_name: clinic-inventory-service
+    ports:
+      - "5006:5006"
+    environment:
+      PORT: 5006
+      MONGODB_URI: mongodb://mongodb:27017/clinic-inventory
+      AUTH_SERVICE_URL: http://auth-service:5001/api/auth
+      NODE_ENV: development
+    depends_on:
+      - auth-service
+    networks:
+      - clinic-network
+    restart: unless-stopped
+
   # Web BFF
   bff:
     build:
@@ -106,6 +144,8 @@ services:
       PATIENT_SERVICE_URL: http://patient-service:5002
       APPOINTMENT_SERVICE_URL: http://appointment-service:5003
       BILLING_SERVICE_URL: http://billing-service:5004
+      MEDICAL_SERVICE_URL: http://medical-service:5005
+      INVENTORY_SERVICE_URL: http://inventory-service:5006
       FRONTEND_URL: http://localhost:3000
       NODE_ENV: production
     depends_on:
@@ -113,6 +153,8 @@ services:
       - patient-service
       - appointment-service
       - billing-service
+      - medical-service
+      - inventory-service
     networks:
       - clinic-network
     restart: unless-stopped

@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const connectDB = require('./config/database');
 const appointmentRoutes = require('./routes/appointments');
+const scheduleRoutes = require('./routes/schedules');
 
 const app = express();
 
@@ -12,6 +13,7 @@ app.use(cors());
 app.use(express.json());
 
 app.use('/api/appointments', appointmentRoutes);
+app.use('/api/schedules', scheduleRoutes);
 
 app.get('/health', (req, res) => {
   res.json({ message: 'Appointment Service is running' });
