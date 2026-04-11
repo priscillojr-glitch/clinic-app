@@ -184,7 +184,20 @@ router.post('/login', async (req, res) => {
 router.get('/me', auth, async (req, res) => {
   try {
     const user = await User.findById(req.user.id).select('-password');
-    res.json(user);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+    res.json({
+      id: user._id,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
+      role: user.role,
+      phone: user.phone,
+      specialization: user.specialization,
+      licenseNumber: user.licenseNumber,
+      isActive: user.isActive,
+    });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
