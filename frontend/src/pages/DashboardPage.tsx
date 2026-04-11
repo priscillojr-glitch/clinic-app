@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Users, Calendar, Activity, DollarSign, Clock, CheckCircle, AlertTriangle, Stethoscope, X } from 'lucide-react';
-import { patientService, appointmentService, billingService, inventoryService } from '../services/api';
+import { patientService, appointmentService, billingService, inventoryService, authService } from '../services/api';
 
 import { LucideIcon } from 'lucide-react';
 
@@ -65,6 +65,8 @@ const DashboardPage: React.FC = () => {
   const [myUpcoming, setMyUpcoming] = useState<Appointment[]>([]);
   const [todayCheckins, setTodayCheckins] = useState<Appointment[]>([]);
   const [lowStockItems, setLowStockItems] = useState<LowStockItem[]>([]);
+  const [patients, setPatients] = useState<any[]>([]);
+  const [doctors, setDoctors] = useState<any[]>([]);
   const [completedToday, setCompletedToday] = useState(0);
   const [loading, setLoading] = useState(true);
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
@@ -75,8 +77,14 @@ const DashboardPage: React.FC = () => {
         const today = new Date().toDateString();
 
         if (user?.role === 'admin' || user?.role === 'receptionist' || user?.role === 'doctor') {
-          const patients = await patientService.getAll();
-          setStats((prev) => ({ ...prev, patients: patients.data.length }));
+          const patientsRes = await patientService.getAll();
+          setPatients(patientsRes.data);
+          setStats((prev) => ({ ...prev, patients: patientsRes.data.length }));
+
+          try {
+            const doctorsRes = await authService.getDoctors();
+            setDoctors(doctorsRes.data);
+          } catch { /* doctors may not load for some roles */ }
 
           let appointments: any;
           if (user?.role === 'doctor') {
@@ -84,15 +92,20 @@ const DashboardPage: React.FC = () => {
           } else {
             appointments = await appointmentService.getAll();
           }
-          const todayCount = appointments.data.filter(
-            (a: Appointment) => new Date(a.appointmentDate).toDateString() === today && a.status === 'scheduled'
-          ).length;
-          const completedCount = appointments.data.filter(
-            (a: Appointment) => new Date(a.appointmentDate).toDateString() === today && a.status === 'completed'
+          const todayAppts = appointments.data.filter(
+            (a: Appointment) => new Date(a.appointmentDate).toDateString() === today &&
+              a.status !== 'cancelled' && a.status !== 'no-show'
+          );
+          const todayCount = todayAppts.length;
+          const completedCount = todayAppts.filter(
+            (a: Appointment) => a.status === 'completed'
           ).length;
           setCompletedToday(completedCount);
           setStats((prev) => ({ ...prev, appointments: appointments.data.length, todayAppointments: todayCount }));
-          setRecentAppointments(appointments.data.slice(0, 5));
+          const sorted = [...appointments.data].sort(
+            (a: Appointment, b: Appointment) => new Date(b.appointmentDate).getTime() - new Date(a.appointmentDate).getTime()
+          );
+          setRecentAppointments(sorted.slice(0, 5));
 
           // Doctor: upcoming appointments
           if (user?.role === 'doctor') {
@@ -134,7 +147,14 @@ const DashboardPage: React.FC = () => {
           }
         } else if (user?.role === 'patient') {
           const appointments = await appointmentService.getByPatient(user.id);
-          setRecentAppointments(appointments.data.slice(0, 5));
+          try {
+            const doctorsRes = await authService.getDoctors();
+            setDoctors(doctorsRes.data);
+          } catch { }
+          const sorted = [...appointments.data].sort(
+            (a: Appointment, b: Appointment) => new Date(b.appointmentDate).getTime() - new Date(a.appointmentDate).getTime()
+          );
+          setRecentAppointments(sorted.slice(0, 5));
         }
       } catch (error) {
         console.error('Error fetching stats:', error);
@@ -237,7 +257,7 @@ const DashboardPage: React.FC = () => {
               <div key={apt._id} className="flex items-center justify-between p-3 bg-purple-50 rounded-lg">
                 <div>
                   <p className="font-medium text-gray-800">
-                    {apt.patientId?.firstName ? `${apt.patientId.firstName} ${apt.patientId.lastName}` : apt.appointmentId}
+                    {(() => { const p = patients.find((p: any) => p._id === (apt.patientId?._id || apt.patientId)); return p ? `${p.firstName} ${p.lastName}` : apt.patientId?.firstName ? `${apt.patientId.firstName} ${apt.patientId.lastName}` : apt.appointmentId; })()}
                   </p>
                   <p className="text-sm text-gray-500">{apt.reason || 'No reason specified'}</p>
                 </div>
@@ -275,7 +295,7 @@ const DashboardPage: React.FC = () => {
             </div>
             <div>
               <p className="text-gray-600 text-sm">Remaining Today</p>
-              <p className="text-2xl font-bold text-gray-800">{stats.todayAppointments}</p>
+              <p className="text-2xl font-bold text-gray-800">{stats.todayAppointments - completedToday}</p>
             </div>
           </div>
         </div>
@@ -293,7 +313,7 @@ const DashboardPage: React.FC = () => {
               <div key={apt._id} className="flex items-center justify-between p-3 bg-green-50 rounded-lg">
                 <div>
                   <p className="font-medium text-gray-800">
-                    {apt.patientId?.firstName ? `${apt.patientId.firstName} ${apt.patientId.lastName}` : apt.appointmentId}
+                    {(() => { const p = patients.find((p: any) => p._id === (apt.patientId?._id || apt.patientId)); return p ? `${p.firstName} ${p.lastName}` : apt.patientId?.firstName ? `${apt.patientId.firstName} ${apt.patientId.lastName}` : apt.appointmentId; })()}
                   </p>
                   <p className="text-sm text-gray-500">
                     {new Date(apt.appointmentDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -366,17 +386,13 @@ const DashboardPage: React.FC = () => {
                 <div>
                   <p className="text-xs text-gray-500 uppercase">Patient</p>
                   <p className="text-sm font-medium text-gray-800">
-                    {selectedAppointment.patientId?.firstName
-                      ? `${selectedAppointment.patientId.firstName} ${selectedAppointment.patientId.lastName}`
-                      : '-'}
+                    {(() => { const pid = selectedAppointment.patientId?._id || selectedAppointment.patientId; const p = patients.find((p: any) => p._id === pid); return p ? `${p.firstName} ${p.lastName}` : selectedAppointment.patientId?.firstName ? `${selectedAppointment.patientId.firstName} ${selectedAppointment.patientId.lastName}` : '-'; })()}
                   </p>
                 </div>
                 <div>
                   <p className="text-xs text-gray-500 uppercase">Doctor</p>
                   <p className="text-sm font-medium text-gray-800">
-                    {selectedAppointment.doctorId?.firstName
-                      ? `Dr. ${selectedAppointment.doctorId.firstName} ${selectedAppointment.doctorId.lastName}`
-                      : '-'}
+                    {(() => { const did = selectedAppointment.doctorId?._id || selectedAppointment.doctorId; const d = doctors.find((d: any) => d._id === did); return d ? `Dr. ${d.firstName} ${d.lastName}` : selectedAppointment.doctorId?.firstName ? `Dr. ${selectedAppointment.doctorId.firstName} ${selectedAppointment.doctorId.lastName}` : '-'; })()}
                   </p>
                 </div>
                 <div>

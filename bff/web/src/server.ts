@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
+import { apiCall } from './utils/apiClient';
 
 import authRoutes from './routes/auth';
 import patientRoutes from './routes/patients';
@@ -22,6 +23,67 @@ app.use(cors({
   credentials: true,
 }));
 app.use(express.json());
+
+// Audit logging middleware — logs mutations (POST/PUT/DELETE) to audit-logs
+const RESOURCE_MAP: Record<string, string> = {
+  patients: 'patient', appointments: 'appointment', billing: 'billing',
+  'medical-records': 'medical-record', prescriptions: 'prescription',
+  'lab-results': 'lab-result', inventory: 'inventory', auth: 'auth',
+  schedules: 'schedule', notifications: 'notification',
+};
+
+app.use((req: Request, res: Response, next: NextFunction) => {
+  if (!['POST', 'PUT', 'DELETE'].includes(req.method) || req.originalUrl?.includes('/audit-logs')) {
+    return next();
+  }
+
+  res.on('finish', () => {
+    if (res.statusCode >= 400) return;
+
+    try {
+      const token = req.headers.authorization?.split(' ')[1];
+      let userEmail = '';
+      let userRole = '';
+      let userId = '';
+
+      if (token) {
+        try {
+          const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64').toString());
+          userEmail = payload.email || '';
+          userRole = payload.role || '';
+          userId = payload.id || '';
+        } catch { /* ignore token decode errors */ }
+      }
+
+      const pathSegments = (req.originalUrl || req.path).replace(/^\/api\//, '').split('/').filter(Boolean);
+      const resource = RESOURCE_MAP[pathSegments[0]] || pathSegments[0] || 'unknown';
+      const resourceId = pathSegments.length > 1 ? pathSegments[1].split('?')[0] : '';
+
+      let action = 'CREATE';
+      if (req.method === 'PUT') action = 'UPDATE';
+      else if (req.method === 'DELETE') action = 'DELETE';
+      if (req.originalUrl.includes('/login')) { action = 'LOGIN'; userEmail = userEmail || req.body?.email || ''; }
+      if (req.originalUrl.includes('/register')) action = 'CREATE';
+
+      const MEDICAL_SERVICE = process.env.MEDICAL_SERVICE_URL;
+      apiCall('POST', `${MEDICAL_SERVICE}/api/audit-logs`, {
+        action,
+        resource,
+        resourceId,
+        userId,
+        userEmail,
+        userRole,
+        method: req.method,
+        path: req.originalUrl || req.path,
+        statusCode: res.statusCode,
+        details: `${req.method} ${req.originalUrl || req.path}`,
+        timestamp: new Date(),
+      }).catch(() => { /* fire and forget */ });
+    } catch { /* never let audit logging break requests */ }
+  });
+
+  next();
+});
 
 // Routes
 app.use('/api/auth', authRoutes);

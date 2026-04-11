@@ -120,12 +120,15 @@ const AppointmentsPage: React.FC = () => {
 
   const handleEdit = (appointment: Appointment) => {
     setEditingId(appointment._id);
+    let localDateStr = '';
+    if (appointment.appointmentDate) {
+      const d = new Date(appointment.appointmentDate);
+      localDateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
     setFormData({
       patientId: appointment.patientId?._id || appointment.patientId || '',
       doctorId: appointment.doctorId?._id || appointment.doctorId || '',
-      appointmentDate: appointment.appointmentDate
-        ? new Date(appointment.appointmentDate).toISOString().slice(0, 16)
-        : '',
+      appointmentDate: localDateStr,
       duration: appointment.duration || 30,
       reason: appointment.reason || '',
       notes: appointment.notes || '',
@@ -137,12 +140,18 @@ const AppointmentsPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      const dataToSend = {
+        ...formData,
+        appointmentDate: formData.appointmentDate
+          ? new Date(formData.appointmentDate).toISOString()
+          : formData.appointmentDate,
+      };
       if (editingId) {
-        await appointmentService.update(editingId, formData);
+        await appointmentService.update(editingId, dataToSend);
       } else {
-        await appointmentService.create(formData);
+        await appointmentService.create(dataToSend);
       }
-      fetchAppointments();
+      await fetchAppointments();
       setShowModal(false);
       setFormData({ patientId: '', doctorId: '', appointmentDate: '', duration: 30, reason: '', notes: '', status: 'scheduled' });
       setEditingId(null);

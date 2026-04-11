@@ -15,7 +15,11 @@ router.get('/', auth, authorize('admin'), async (req, res) => {
     if (startDate || endDate) {
       query.timestamp = {};
       if (startDate) query.timestamp.$gte = new Date(startDate);
-      if (endDate) query.timestamp.$lte = new Date(endDate);
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        query.timestamp.$lte = end;
+      }
     }
 
     const logs = await AuditLog.find(query)

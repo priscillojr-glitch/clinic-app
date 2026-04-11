@@ -49,6 +49,7 @@ const AuditLogPage: React.FC = () => {
             <option value="billing">Billing</option><option value="medical-record">Medical Record</option>
             <option value="prescription">Prescription</option><option value="lab-result">Lab Result</option>
             <option value="inventory">Inventory</option><option value="auth">Auth</option>
+            <option value="schedule">Schedule</option><option value="notification">Notification</option>
           </select>
         </div>
         <div>

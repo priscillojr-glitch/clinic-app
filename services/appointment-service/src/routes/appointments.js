@@ -7,7 +7,7 @@ const router = express.Router();
 // Get all appointments
 router.get('/', auth, async (req, res) => {
   try {
-    const appointments = await Appointment.find();
+    const appointments = await Appointment.find().sort({ appointmentDate: -1 });
     res.json(appointments);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -27,7 +27,7 @@ router.get('/patient/:patientId', auth, async (req, res) => {
 // Get appointments for a doctor
 router.get('/doctor/:doctorId', auth, authorize('doctor', 'admin'), async (req, res) => {
   try {
-    const appointments = await Appointment.find({ doctorId: req.params.doctorId }).sort({ appointmentDate: 1 });
+    const appointments = await Appointment.find({ doctorId: req.params.doctorId }).sort({ appointmentDate: -1 });
     res.json(appointments);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -55,7 +55,7 @@ router.post('/', auth, authorize('receptionist', 'patient', 'admin'), async (req
 // Update appointment
 router.put('/:id', auth, authorize('doctor', 'receptionist', 'admin'), async (req, res) => {
   try {
-    const appointment = await Appointment.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const appointment = await Appointment.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
     if (!appointment) return res.status(404).json({ message: 'Appointment not found' });
     res.json(appointment);
   } catch (error) {
