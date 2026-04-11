@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { authService } from '../services/api';
-import { AlertCircle, Search, X, UserPlus, UserX, UserCheck } from 'lucide-react';
+import { AlertCircle, Search, X, UserPlus, UserX, UserCheck, KeyRound } from 'lucide-react';
 
 interface User {
   _id: string;
@@ -46,6 +46,8 @@ const UserManagementPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
   const [formData, setFormData] = useState<FormData>(emptyForm);
+  const [resetTarget, setResetTarget] = useState<User | null>(null);
+  const [newPassword, setNewPassword] = useState('');
 
   useEffect(() => {
     fetchUsers();
@@ -75,6 +77,20 @@ const UserManagementPage: React.FC = () => {
       setTimeout(() => setSuccess(''), 3000);
     } catch (err: any) {
       setError(err.response?.data?.message || 'Failed to create user');
+    }
+  };
+
+  const handleResetPassword = async () => {
+    if (!resetTarget || newPassword.length < 6) return;
+    try {
+      await authService.updateUser(resetTarget._id, { password: newPassword });
+      setSuccess(`Password reset for ${resetTarget.firstName} ${resetTarget.lastName}`);
+      setResetTarget(null);
+      setNewPassword('');
+      setError('');
+      setTimeout(() => setSuccess(''), 3000);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to reset password');
     }
   };
 
@@ -210,7 +226,11 @@ const UserManagementPage: React.FC = () => {
                   <td className="px-6 py-4 text-sm text-gray-500">
                     {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : '-'}
                   </td>
-                  <td className="px-6 py-4 text-sm">
+                  <td className="px-6 py-4 text-sm space-x-2">
+                    <button onClick={() => { setResetTarget(user); setNewPassword(''); setError(''); }}
+                      className="inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs text-white bg-amber-600 hover:bg-amber-700 transition">
+                      <KeyRound size={14} /> Reset Pwd
+                    </button>
                     <button onClick={() => toggleActive(user)}
                       className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs text-white transition ${
                         user.isActive ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'
@@ -222,6 +242,42 @@ const UserManagementPage: React.FC = () => {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Reset Password Modal */}
+      {resetTarget && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 px-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
+            <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+              <h2 className="text-lg font-semibold text-gray-800">Reset Password</h2>
+              <button onClick={() => setResetTarget(null)} className="text-gray-500 hover:text-gray-700">
+                <X size={20} />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              <p className="text-sm text-gray-600">
+                Set a new password for <span className="font-semibold">{resetTarget.firstName} {resetTarget.lastName}</span> ({resetTarget.email})
+              </p>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">New Password *</label>
+                <input type="password" value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                  minLength={6} placeholder="Min 6 characters" autoFocus />
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button onClick={handleResetPassword} disabled={newPassword.length < 6}
+                  className="flex-1 bg-amber-600 text-white py-2 rounded-lg hover:bg-amber-700 transition font-medium disabled:opacity-50 disabled:cursor-not-allowed">
+                  Reset Password
+                </button>
+                <button onClick={() => setResetTarget(null)}
+                  className="flex-1 bg-gray-300 text-gray-800 py-2 rounded-lg hover:bg-gray-400 transition font-medium">
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 

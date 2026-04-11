@@ -306,7 +306,7 @@ const BillingPage: React.FC = () => {
                   </td>
                   <td className="px-6 py-4 text-sm space-x-2">
                     <button onClick={() => printInvoice(invoice)}
-                      className="flex items-center gap-1 bg-gray-600 text-white px-3 py-1 rounded-lg hover:bg-gray-700 transition text-xs inline-flex">
+                      className="inline-flex items-center gap-1 bg-gray-600 text-white px-3 py-1 rounded-lg hover:bg-gray-700 transition text-xs">
                       <Printer size={14} /> PDF
                     </button>
                     {invoice.status !== 'paid' && invoice.status !== 'cancelled' && (user?.role === 'admin' || user?.role === 'receptionist') && (

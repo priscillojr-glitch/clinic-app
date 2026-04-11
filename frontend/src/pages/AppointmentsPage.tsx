@@ -363,29 +363,31 @@ const AppointmentsPage: React.FC = () => {
                       {appointment.status}
                     </span>
                   </td>
-                  <td className="px-6 py-4 text-sm space-x-2">
+                  <td className="px-6 py-4 text-sm">
+                    <div className="flex flex-wrap items-center gap-1">
                     {(user?.role === 'doctor' || user?.role === 'admin' || user?.role === 'receptionist') && (
                       <>
                         {getStatusActions(appointment.status).map((action) => (
                           <button key={action.newStatus}
                             onClick={() => handleStatusChange(appointment._id, action.newStatus)}
-                            className={`${action.color} text-white px-2 py-1 rounded text-xs inline-flex items-center gap-1 mr-1`}
+                            className={`${action.color} text-white px-2 py-1 rounded text-xs inline-flex items-center gap-1`}
                             title={action.label}>
                             {action.icon} {action.label}
                           </button>
                         ))}
                         <button onClick={() => handleEdit(appointment)}
-                          className="text-blue-600 hover:text-blue-700 inline-flex items-center gap-1">
-                          <Edit size={16} />
+                          className="bg-blue-100 text-blue-700 hover:bg-blue-200 px-2 py-1 rounded text-xs inline-flex items-center gap-1" title="Edit">
+                          <Edit size={14} /> Edit
                         </button>
                       </>
                     )}
                     {(user?.role === 'admin' || user?.role === 'receptionist') && (
                       <button onClick={() => handleDelete(appointment._id)}
-                        className="text-red-600 hover:text-red-700 inline-flex items-center gap-1">
-                        <Trash2 size={16} />
+                        className="bg-red-100 text-red-700 hover:bg-red-200 px-2 py-1 rounded text-xs inline-flex items-center gap-1" title="Delete">
+                        <Trash2 size={14} /> Delete
                       </button>
                     )}
+                    </div>
                   </td>
                 </tr>
               ))}

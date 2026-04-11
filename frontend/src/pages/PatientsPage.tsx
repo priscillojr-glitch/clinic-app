@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { patientService } from '../services/api';
-import { Plus, Trash2, Edit, AlertCircle, Search, X, Filter } from 'lucide-react';
+import { Plus, Trash2, Edit, AlertCircle, Search, X } from 'lucide-react';
 
 interface EmergencyContact {
   name: string;

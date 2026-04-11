@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Users, Calendar, Activity, DollarSign, Clock, CheckCircle, AlertTriangle, Stethoscope } from 'lucide-react';
-import { patientService, appointmentService, billingService, medicalRecordService, inventoryService } from '../services/api';
+import { Users, Calendar, Activity, DollarSign, Clock, CheckCircle, AlertTriangle, Stethoscope, X } from 'lucide-react';
+import { patientService, appointmentService, billingService, inventoryService } from '../services/api';
 
 import { LucideIcon } from 'lucide-react';
 
@@ -10,10 +11,12 @@ interface StatCardProps {
   label: string;
   value: number;
   color: string;
+  onClick?: () => void;
 }
 
-const StatCard: React.FC<StatCardProps> = ({ icon: Icon, label, value, color }) => (
-  <div className="bg-white rounded-lg shadow-md p-6 flex items-center gap-4">
+const StatCard: React.FC<StatCardProps> = ({ icon: Icon, label, value, color, onClick }) => (
+  <div onClick={onClick}
+    className={`bg-white rounded-lg shadow-md p-6 flex items-center gap-4 transition ${onClick ? 'cursor-pointer hover:shadow-lg hover:scale-[1.02]' : ''}`}>
     <div className={`p-3 rounded-lg ${color}`}>
       <Icon size={24} className="text-white" />
     </div>
@@ -51,6 +54,7 @@ interface LowStockItem {
 
 const DashboardPage: React.FC = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [stats, setStats] = useState<Stats>({
     patients: 0,
     appointments: 0,
@@ -63,6 +67,7 @@ const DashboardPage: React.FC = () => {
   const [lowStockItems, setLowStockItems] = useState<LowStockItem[]>([]);
   const [completedToday, setCompletedToday] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -162,10 +167,14 @@ const DashboardPage: React.FC = () => {
       {/* Stats Section */}
       {(user?.role === 'admin' || user?.role === 'receptionist' || user?.role === 'doctor') && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <StatCard icon={Users} label="Total Patients" value={stats.patients} color="bg-blue-600" />
-          <StatCard icon={Calendar} label="Total Appointments" value={stats.appointments} color="bg-green-600" />
-          <StatCard icon={Activity} label="Today's Appointments" value={stats.todayAppointments} color="bg-purple-600" />
-          <StatCard icon={DollarSign} label="Pending Invoices" value={stats.pendingBilling} color="bg-orange-600" />
+          <StatCard icon={Users} label="Total Patients" value={stats.patients} color="bg-blue-600"
+            onClick={() => navigate('/patients')} />
+          <StatCard icon={Calendar} label="Total Appointments" value={stats.appointments} color="bg-green-600"
+            onClick={() => navigate('/appointments')} />
+          <StatCard icon={Activity} label="Today's Appointments" value={stats.todayAppointments} color="bg-purple-600"
+            onClick={() => navigate('/appointments')} />
+          <StatCard icon={DollarSign} label="Pending Invoices" value={stats.pendingBilling} color="bg-orange-600"
+            onClick={() => navigate('/billing')} />
         </div>
       )}
 
@@ -188,7 +197,8 @@ const DashboardPage: React.FC = () => {
               </thead>
               <tbody>
                 {recentAppointments.map((appointment) => (
-                  <tr key={appointment._id} className="border-b border-gray-100 hover:bg-gray-50">
+                  <tr key={appointment._id} className="border-b border-gray-100 hover:bg-blue-50 cursor-pointer transition"
+                    onClick={() => setSelectedAppointment(appointment)}>
                     <td className="px-6 py-4 text-sm text-gray-700">{appointment.appointmentId}</td>
                     <td className="px-6 py-4 text-sm text-gray-700">
                       {new Date(appointment.appointmentDate).toLocaleDateString()}
@@ -248,7 +258,8 @@ const DashboardPage: React.FC = () => {
       {/* Doctor: Completed Today */}
       {user?.role === 'doctor' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-          <div className="bg-white rounded-lg shadow-md p-6 flex items-center gap-4">
+          <div onClick={() => navigate('/appointments')}
+            className="bg-white rounded-lg shadow-md p-6 flex items-center gap-4 cursor-pointer hover:shadow-lg hover:scale-[1.02] transition">
             <div className="p-3 rounded-lg bg-green-600">
               <CheckCircle size={24} className="text-white" />
             </div>
@@ -257,7 +268,8 @@ const DashboardPage: React.FC = () => {
               <p className="text-2xl font-bold text-gray-800">{completedToday}</p>
             </div>
           </div>
-          <div className="bg-white rounded-lg shadow-md p-6 flex items-center gap-4">
+          <div onClick={() => navigate('/appointments')}
+            className="bg-white rounded-lg shadow-md p-6 flex items-center gap-4 cursor-pointer hover:shadow-lg hover:scale-[1.02] transition">
             <div className="p-3 rounded-lg bg-blue-600">
               <Clock size={24} className="text-white" />
             </div>
@@ -319,6 +331,76 @@ const DashboardPage: React.FC = () => {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Appointment Detail Popup */}
+      {selectedAppointment && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 px-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-lg w-full">
+            <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+              <h2 className="text-lg font-semibold text-gray-800">Appointment Details</h2>
+              <button onClick={() => setSelectedAppointment(null)} className="text-gray-500 hover:text-gray-700">
+                <X size={20} />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-xs text-gray-500 uppercase">Appointment ID</p>
+                  <p className="text-sm font-medium text-gray-800">{selectedAppointment.appointmentId}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 uppercase">Status</p>
+                  <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${
+                    selectedAppointment.status === 'completed' ? 'bg-green-100 text-green-700'
+                    : selectedAppointment.status === 'cancelled' ? 'bg-red-100 text-red-700'
+                    : selectedAppointment.status === 'checked-in' ? 'bg-cyan-100 text-cyan-700'
+                    : selectedAppointment.status === 'in-progress' ? 'bg-yellow-100 text-yellow-700'
+                    : 'bg-blue-100 text-blue-700'
+                  }`}>
+                    {selectedAppointment.status}
+                  </span>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 uppercase">Patient</p>
+                  <p className="text-sm font-medium text-gray-800">
+                    {selectedAppointment.patientId?.firstName
+                      ? `${selectedAppointment.patientId.firstName} ${selectedAppointment.patientId.lastName}`
+                      : '-'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 uppercase">Doctor</p>
+                  <p className="text-sm font-medium text-gray-800">
+                    {selectedAppointment.doctorId?.firstName
+                      ? `Dr. ${selectedAppointment.doctorId.firstName} ${selectedAppointment.doctorId.lastName}`
+                      : '-'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 uppercase">Date & Time</p>
+                  <p className="text-sm font-medium text-gray-800">
+                    {new Date(selectedAppointment.appointmentDate).toLocaleString()}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 uppercase">Reason</p>
+                  <p className="text-sm text-gray-800">{selectedAppointment.reason || '-'}</p>
+                </div>
+              </div>
+              <div className="pt-4 border-t flex justify-end gap-3">
+                <button onClick={() => { setSelectedAppointment(null); navigate('/appointments'); }}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm">
+                  View All Appointments
+                </button>
+                <button onClick={() => setSelectedAppointment(null)}
+                  className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition text-sm">
+                  Close
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

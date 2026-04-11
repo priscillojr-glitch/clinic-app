@@ -29,9 +29,11 @@ const appointmentSchema = new mongoose.Schema(
     notes: String,
     status: {
       type: String,
-      enum: ['scheduled', 'completed', 'cancelled', 'no-show'],
+      enum: ['scheduled', 'checked-in', 'in-progress', 'completed', 'cancelled', 'no-show', 'follow-up'],
       default: 'scheduled',
     },
+    checkedInAt: Date,
+    completedAt: Date,
     symptoms: [String],
     diagnosis: String,
     treatment: String,

@@ -104,7 +104,7 @@ router.put('/users/:id', auth, async (req, res) => {
       return res.status(403).json({ message: 'Admin access required' });
     }
 
-    const { firstName, lastName, phone, role, specialization, licenseNumber, isActive } = req.body;
+    const { firstName, lastName, phone, role, specialization, licenseNumber, isActive, password } = req.body;
 
     const user = await User.findById(req.params.id);
     if (!user) {
@@ -118,6 +118,12 @@ router.put('/users/:id', auth, async (req, res) => {
     if (specialization !== undefined) user.specialization = specialization;
     if (licenseNumber !== undefined) user.licenseNumber = licenseNumber;
     if (isActive !== undefined) user.isActive = isActive;
+    if (password !== undefined) {
+      if (password.length < 6) {
+        return res.status(400).json({ message: 'Password must be at least 6 characters' });
+      }
+      user.password = password;
+    }
 
     await user.save();
 
