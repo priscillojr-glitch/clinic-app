@@ -192,7 +192,7 @@ const DashboardPage: React.FC = () => {
           <StatCard icon={Calendar} label="Total Appointments" value={stats.appointments} color="bg-green-600"
             onClick={() => navigate('/appointments')} />
           <StatCard icon={Activity} label="Today's Appointments" value={stats.todayAppointments} color="bg-purple-600"
-            onClick={() => navigate('/appointments')} />
+            onClick={() => navigate('/appointments?filter=today')} />
           <StatCard icon={DollarSign} label="Pending Invoices" value={stats.pendingBilling} color="bg-orange-600"
             onClick={() => navigate('/billing')} />
         </div>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { appointmentService, patientService, authService } from '../services/api';
 import { Plus, Trash2, Edit, AlertCircle, Search, X, CalendarDays, List, CheckCircle, PlayCircle, XCircle, UserCheck } from 'lucide-react';
@@ -41,6 +42,8 @@ interface AppointmentFormData {
 
 const AppointmentsPage: React.FC = () => {
   const { user } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [patients, setPatients] = useState<Patient[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
@@ -49,6 +52,10 @@ const AppointmentsPage: React.FC = () => {
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [dateFilter, setDateFilter] = useState<'today' | ''>(() => {
+    const params = new URLSearchParams(location.search);
+    return params.get('filter') === 'today' ? 'today' : '';
+  });
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
   const [calendarDate, setCalendarDate] = useState(new Date());
   const [formData, setFormData] = useState<AppointmentFormData>({
@@ -174,6 +181,10 @@ const AppointmentsPage: React.FC = () => {
   };
 
   const filteredAppointments = appointments.filter((a) => {
+    if (dateFilter === 'today') {
+      const today = new Date().toDateString();
+      if (new Date(a.appointmentDate).toDateString() !== today) return false;
+    }
     const term = searchTerm.toLowerCase();
     return (
       (a.appointmentId || '').toLowerCase().includes(term) ||
@@ -288,6 +299,16 @@ const AppointmentsPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {dateFilter === 'today' && (
+        <div className="mb-4 flex items-center gap-2">
+          <span className="inline-flex items-center gap-1 bg-purple-100 text-purple-700 px-3 py-1 rounded-full text-sm font-medium">
+            Showing: Today's Appointments
+            <button onClick={() => { setDateFilter(''); navigate('/appointments', { replace: true }); }}
+              className="ml-1 hover:text-purple-900"><X size={14} /></button>
+          </span>
+        </div>
+      )}
 
       {error && (
         <div className="mb-6 bg-red-50 border border-red-200 rounded-lg p-4 flex gap-3">
