@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { patientService, appointmentService, billingService, medicalRecordService, prescriptionService, labResultService } from '../services/api';
-import { User, Calendar, FileText, DollarSign, Pill, TestTube2 } from 'lucide-react';
+import { User, Calendar, FileText, Banknote, Pill, TestTube2 } from 'lucide-react';
+import { CURRENCY_SYMBOL } from '../config/locale';
 
 interface PatientInfo { _id: string; patientId: string; firstName: string; lastName: string; email: string; phone: string; dateOfBirth: string; bloodType: string; allergies: string[]; }
 interface Appointment { _id: string; appointmentId: string; appointmentDate: string; reason: string; status: string; duration: number; notes: string; }
@@ -60,7 +61,7 @@ const PatientPortalPage: React.FC = () => {
     { id: 'records', label: 'Medical Records', icon: FileText },
     { id: 'prescriptions', label: 'Prescriptions', icon: Pill },
     { id: 'lab-results', label: 'Lab Results', icon: TestTube2 },
-    { id: 'billing', label: 'Billing', icon: DollarSign },
+    { id: 'billing', label: 'Billing', icon: Banknote },
   ];
 
   if (loading) return <div className="p-8 text-center">Loading your portal...</div>;
@@ -105,7 +106,7 @@ const PatientPortalPage: React.FC = () => {
               <div><p className="text-2xl font-bold">{prescriptions.filter(p => p.status === 'active').length}</p><p className="text-sm text-gray-500">Active Prescriptions</p></div>
             </div>
             <div className="bg-white rounded-lg shadow p-4 flex items-center gap-4">
-              <div className="p-3 bg-orange-100 rounded-lg"><DollarSign className="text-orange-600" size={24} /></div>
+              <div className="p-3 bg-orange-100 rounded-lg"><Banknote className="text-orange-600" size={24} /></div>
               <div><p className="text-2xl font-bold">${invoices.filter(i => i.status !== 'paid' && i.status !== 'cancelled').reduce((s, i) => s + (i.totalAmount - i.amountPaid), 0).toLocaleString()}</p><p className="text-sm text-gray-500">Outstanding Balance</p></div>
             </div>
           </div>
@@ -211,9 +212,9 @@ const PatientPortalPage: React.FC = () => {
               {invoices.map(inv => (
                 <tr key={inv._id} className="border-t">
                   <td className="px-4 py-3 text-sm font-mono">{inv.invoiceNumber}</td>
-                  <td className="px-4 py-3 text-sm text-right">${inv.totalAmount?.toFixed(2)}</td>
-                  <td className="px-4 py-3 text-sm text-right">${inv.amountPaid?.toFixed(2)}</td>
-                  <td className="px-4 py-3 text-sm text-right font-medium">${(inv.totalAmount - inv.amountPaid).toFixed(2)}</td>
+                  <td className="px-4 py-3 text-sm text-right">{CURRENCY_SYMBOL}{inv.totalAmount?.toFixed(2)}</td>
+                  <td className="px-4 py-3 text-sm text-right">{CURRENCY_SYMBOL}{inv.amountPaid?.toFixed(2)}</td>
+                  <td className="px-4 py-3 text-sm text-right font-medium">{CURRENCY_SYMBOL}{(inv.totalAmount - inv.amountPaid).toFixed(2)}</td>
                   <td className="px-4 py-3 text-sm">{inv.dueDate ? new Date(inv.dueDate).toLocaleDateString() : '-'}</td>
                   <td className="px-4 py-3"><span className={`px-2 py-1 rounded-full text-xs font-medium ${statusColors[inv.status] || 'bg-gray-100'}`}>{inv.status}</span></td>
                 </tr>

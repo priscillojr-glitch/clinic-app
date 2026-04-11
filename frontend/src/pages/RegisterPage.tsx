@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { AlertCircle } from 'lucide-react';
+import { PHONE_PLACEHOLDER } from '../config/locale';
 
 interface FormData {
   firstName: string;
@@ -127,7 +128,7 @@ const RegisterPage: React.FC = () => {
                 onChange={handleChange}
                 required
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
-                placeholder="+1 (555) 000-0000"
+                placeholder={PHONE_PLACEHOLDER}
               />
             </div>
 

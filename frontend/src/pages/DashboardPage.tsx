@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Users, Calendar, Activity, DollarSign, Clock, CheckCircle, AlertTriangle, Stethoscope, X } from 'lucide-react';
+import { Users, Calendar, Activity, Banknote, Clock, CheckCircle, AlertTriangle, Stethoscope, X, CalendarRange, UserCheck } from 'lucide-react';
 import { patientService, appointmentService, billingService, inventoryService, authService } from '../services/api';
 
 import { LucideIcon } from 'lucide-react';
@@ -68,6 +68,7 @@ const DashboardPage: React.FC = () => {
   const [patients, setPatients] = useState<any[]>([]);
   const [doctors, setDoctors] = useState<any[]>([]);
   const [completedToday, setCompletedToday] = useState(0);
+  const [upcomingThisWeek, setUpcomingThisWeek] = useState(0);
   const [loading, setLoading] = useState(true);
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
 
@@ -109,11 +110,24 @@ const DashboardPage: React.FC = () => {
 
           // Doctor: upcoming appointments
           if (user?.role === 'doctor') {
+            const now = new Date();
             const upcoming = appointments.data
-              .filter((a: Appointment) => new Date(a.appointmentDate) >= new Date() && a.status === 'scheduled')
+              .filter((a: Appointment) => new Date(a.appointmentDate) >= now && a.status === 'scheduled')
               .sort((a: Appointment, b: Appointment) => new Date(a.appointmentDate).getTime() - new Date(b.appointmentDate).getTime())
               .slice(0, 5);
             setMyUpcoming(upcoming);
+
+            // Upcoming this week (rest of the week from now)
+            const endOfWeek = new Date(now);
+            endOfWeek.setDate(endOfWeek.getDate() + (7 - endOfWeek.getDay()));
+            endOfWeek.setHours(23, 59, 59, 999);
+            const weekCount = appointments.data.filter(
+              (a: Appointment) => {
+                const d = new Date(a.appointmentDate);
+                return d >= now && d <= endOfWeek && a.status !== 'cancelled' && a.status !== 'no-show';
+              }
+            ).length;
+            setUpcomingThisWeek(weekCount);
           }
 
           // Receptionist: today's check-ins
@@ -125,14 +139,16 @@ const DashboardPage: React.FC = () => {
             setTodayCheckins(checkins);
           }
 
-          try {
-            const invoices = await billingService.getAll();
-            const pending = invoices.data.filter(
-              (inv: any) => inv.status === 'pending' || inv.status === 'partially-paid' || inv.status === 'overdue'
-            ).length;
-            setStats((prev) => ({ ...prev, pendingBilling: pending }));
-          } catch {
-            // billing access may be restricted for doctors
+          if (user?.role !== 'doctor') {
+            try {
+              const invoices = await billingService.getAll();
+              const pending = invoices.data.filter(
+                (inv: any) => inv.status === 'pending' || inv.status === 'partially-paid' || inv.status === 'overdue'
+              ).length;
+              setStats((prev) => ({ ...prev, pendingBilling: pending }));
+            } catch {
+              // billing access may be restricted
+            }
           }
 
           // Admin: low stock alerts
@@ -185,7 +201,7 @@ const DashboardPage: React.FC = () => {
       </div>
 
       {/* Stats Section */}
-      {(user?.role === 'admin' || user?.role === 'receptionist' || user?.role === 'doctor') && (
+      {(user?.role === 'admin' || user?.role === 'receptionist') && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <StatCard icon={Users} label="Total Patients" value={stats.patients} color="bg-blue-600"
             onClick={() => navigate('/patients')} />
@@ -193,8 +209,21 @@ const DashboardPage: React.FC = () => {
             onClick={() => navigate('/appointments')} />
           <StatCard icon={Activity} label="Today's Appointments" value={stats.todayAppointments} color="bg-purple-600"
             onClick={() => navigate('/appointments?filter=today')} />
-          <StatCard icon={DollarSign} label="Pending Invoices" value={stats.pendingBilling} color="bg-orange-600"
+          <StatCard icon={Banknote} label="Pending Invoices" value={stats.pendingBilling} color="bg-orange-600"
             onClick={() => navigate('/billing')} />
+        </div>
+      )}
+
+      {user?.role === 'doctor' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          <StatCard icon={Calendar} label="My Appointments" value={stats.appointments} color="bg-green-600"
+            onClick={() => navigate('/appointments')} />
+          <StatCard icon={Activity} label="Today's Appointments" value={stats.todayAppointments} color="bg-purple-600"
+            onClick={() => navigate('/appointments?filter=today')} />
+          <StatCard icon={UserCheck} label="Patients Seen Today" value={completedToday} color="bg-teal-600"
+            onClick={() => navigate('/appointments?filter=today-completed')} />
+          <StatCard icon={CalendarRange} label="Upcoming This Week" value={upcomingThisWeek} color="bg-indigo-600"
+            onClick={() => navigate('/appointments?filter=this-week')} />
         </div>
       )}
 
@@ -278,7 +307,7 @@ const DashboardPage: React.FC = () => {
       {/* Doctor: Completed Today */}
       {user?.role === 'doctor' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-          <div onClick={() => navigate('/appointments')}
+          <div onClick={() => navigate('/appointments?filter=today-completed')}
             className="bg-white rounded-lg shadow-md p-6 flex items-center gap-4 cursor-pointer hover:shadow-lg hover:scale-[1.02] transition">
             <div className="p-3 rounded-lg bg-green-600">
               <CheckCircle size={24} className="text-white" />
@@ -288,7 +317,7 @@ const DashboardPage: React.FC = () => {
               <p className="text-2xl font-bold text-gray-800">{completedToday}</p>
             </div>
           </div>
-          <div onClick={() => navigate('/appointments')}
+          <div onClick={() => navigate('/appointments?filter=today-remaining')}
             className="bg-white rounded-lg shadow-md p-6 flex items-center gap-4 cursor-pointer hover:shadow-lg hover:scale-[1.02] transition">
             <div className="p-3 rounded-lg bg-blue-600">
               <Clock size={24} className="text-white" />

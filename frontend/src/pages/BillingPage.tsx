@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { billingService, patientService } from '../services/api';
-import { Plus, AlertCircle, DollarSign, Search, Trash2, X, Printer } from 'lucide-react';
+import { Plus, AlertCircle, Banknote, Search, Trash2, X, Printer, Eye, FileText, User, CalendarDays, Clock } from 'lucide-react';
+import { CURRENCY_SYMBOL, formatCurrency } from '../config/locale';
 
 interface ServiceLine {
   serviceDescription: string;
@@ -54,6 +55,7 @@ const BillingPage: React.FC = () => {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [viewingInvoice, setViewingInvoice] = useState<Invoice | null>(null);
   const [formData, setFormData] = useState<BillingFormData>({
     patientId: '',
     services: [{ ...emptyService }],
@@ -215,14 +217,14 @@ const BillingPage: React.FC = () => {
         <thead><tr><th>Service</th><th>Qty</th><th>Unit Price</th><th>Total</th></tr></thead>
         <tbody>
           ${(invoice.services || []).map((s: ServiceLine) => `
-            <tr><td>${s.serviceDescription}</td><td>${s.quantity}</td><td>$${(s.unitPrice || 0).toFixed(2)}</td><td>$${(s.totalPrice || 0).toFixed(2)}</td></tr>
+            <tr><td>${s.serviceDescription}</td><td>${s.quantity}</td><td>${CURRENCY_SYMBOL}${(s.unitPrice || 0).toFixed(2)}</td><td>${CURRENCY_SYMBOL}${(s.totalPrice || 0).toFixed(2)}</td></tr>
           `).join('')}
         </tbody>
       </table>
       <div class="totals">
-        <p><strong>Total Amount:</strong> $${(invoice.totalAmount || 0).toFixed(2)}</p>
-        <p><strong>Amount Paid:</strong> $${(invoice.amountPaid || 0).toFixed(2)}</p>
-        <p style="font-size: 18px;"><strong>Balance Due:</strong> $${((invoice.totalAmount || 0) - (invoice.amountPaid || 0)).toFixed(2)}</p>
+        <p><strong>Total Amount:</strong> ${CURRENCY_SYMBOL}${(invoice.totalAmount || 0).toFixed(2)}</p>
+        <p><strong>Amount Paid:</strong> ${CURRENCY_SYMBOL}${(invoice.amountPaid || 0).toFixed(2)}</p>
+        <p style="font-size: 18px;"><strong>Balance Due:</strong> ${CURRENCY_SYMBOL}${((invoice.totalAmount || 0) - (invoice.amountPaid || 0)).toFixed(2)}</p>
       </div>
       <hr style="margin-top: 40px;" />
       <p style="text-align: center; color: #666; font-size: 12px;">Clinic Management System — Thank you for your payment</p>
@@ -288,13 +290,14 @@ const BillingPage: React.FC = () => {
             </thead>
             <tbody>
               {filteredInvoices.map((invoice) => (
-                <tr key={invoice._id} className="border-b border-gray-100 hover:bg-gray-50">
+                <tr key={invoice._id} className="border-b border-gray-100 hover:bg-gray-50 cursor-pointer"
+                  onClick={() => setViewingInvoice(invoice)}>
                   <td className="px-6 py-4 text-sm text-gray-700 font-mono">{invoice.invoiceNumber}</td>
                   <td className="px-6 py-4 text-sm text-gray-700">{getPatientName(invoice)}</td>
-                  <td className="px-6 py-4 text-sm text-gray-700 font-medium">${(invoice.totalAmount || 0).toFixed(2)}</td>
-                  <td className="px-6 py-4 text-sm text-green-600">${(invoice.amountPaid || 0).toFixed(2)}</td>
+                  <td className="px-6 py-4 text-sm text-gray-700 font-medium">{formatCurrency(invoice.totalAmount || 0)}</td>
+                  <td className="px-6 py-4 text-sm text-green-600">{formatCurrency(invoice.amountPaid || 0)}</td>
                   <td className="px-6 py-4 text-sm text-red-600 font-medium">
-                    ${((invoice.totalAmount || 0) - (invoice.amountPaid || 0)).toFixed(2)}
+                    {formatCurrency((invoice.totalAmount || 0) - (invoice.amountPaid || 0))}
                   </td>
                   <td className="px-6 py-4 text-sm text-gray-700">
                     {invoice.dueDate ? new Date(invoice.dueDate).toLocaleDateString() : '-'}
@@ -304,22 +307,117 @@ const BillingPage: React.FC = () => {
                       {invoice.status}
                     </span>
                   </td>
-                  <td className="px-6 py-4 text-sm space-x-2">
-                    <button onClick={() => printInvoice(invoice)}
-                      className="inline-flex items-center gap-1 bg-gray-600 text-white px-3 py-1 rounded-lg hover:bg-gray-700 transition text-xs">
-                      <Printer size={14} /> PDF
-                    </button>
-                    {invoice.status !== 'paid' && invoice.status !== 'cancelled' && (user?.role === 'admin' || user?.role === 'receptionist') && (
-                      <button onClick={() => { setSelectedInvoice(invoice); setPaymentData({ amountPaid: '', paymentMethod: 'cash' }); setShowPaymentModal(true); }}
-                        className="flex items-center gap-1 bg-green-600 text-white px-3 py-1 rounded-lg hover:bg-green-700 transition text-xs">
-                        <DollarSign size={14} /> Pay
+                  <td className="px-6 py-4 text-sm" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center gap-1">
+                      <button onClick={() => printInvoice(invoice)}
+                        className="inline-flex items-center gap-1 bg-gray-600 text-white px-2 py-1 rounded text-xs hover:bg-gray-700 transition">
+                        <Printer size={14} /> PDF
                       </button>
-                    )}
+                      {invoice.status !== 'paid' && invoice.status !== 'cancelled' && (user?.role === 'admin' || user?.role === 'receptionist') && (
+                        <button onClick={() => { setSelectedInvoice(invoice); setPaymentData({ amountPaid: '', paymentMethod: 'cash' }); setShowPaymentModal(true); }}
+                          className="inline-flex items-center gap-1 bg-green-600 text-white px-2 py-1 rounded text-xs hover:bg-green-700 transition">
+                          <Banknote size={14} /> Pay
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Detail View Modal */}
+      {viewingInvoice && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 px-4" onClick={() => setViewingInvoice(null)}>
+          <div className="bg-white rounded-lg shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center sticky top-0 bg-white z-10">
+              <div className="flex items-center gap-2">
+                <Eye size={20} className="text-blue-600" />
+                <h2 className="text-lg font-semibold text-gray-800">Invoice Details</h2>
+              </div>
+              <button onClick={() => setViewingInvoice(null)} className="text-gray-500 hover:text-gray-700">
+                <X size={20} />
+              </button>
+            </div>
+            <div className="p-6 space-y-5">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-gray-500 font-mono">{viewingInvoice.invoiceNumber}</span>
+                <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(viewingInvoice.status)}`}>
+                  {viewingInvoice.status}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="flex items-start gap-3">
+                  <User size={18} className="text-gray-400 mt-0.5" />
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase tracking-wide">Patient</p>
+                    <p className="text-sm font-medium text-gray-800">{getPatientName(viewingInvoice)}</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <CalendarDays size={18} className="text-gray-400 mt-0.5" />
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase tracking-wide">Due Date</p>
+                    <p className="text-sm font-medium text-gray-800">
+                      {viewingInvoice.dueDate ? new Date(viewingInvoice.dueDate).toLocaleDateString(undefined, { weekday: 'short', year: 'numeric', month: 'long', day: 'numeric' }) : 'N/A'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Services */}
+              <div>
+                <p className="text-xs text-gray-500 uppercase tracking-wide mb-2">Services</p>
+                <div className="bg-gray-50 rounded-lg divide-y divide-gray-200">
+                  {(viewingInvoice.services || []).map((s, i) => (
+                    <div key={i} className="flex justify-between items-center px-4 py-2 text-sm">
+                      <div>
+                        <span className="text-gray-800">{s.serviceDescription}</span>
+                        <span className="text-gray-500 ml-2">x{s.quantity}</span>
+                      </div>
+                      <span className="font-medium text-gray-800">{formatCurrency(s.totalPrice || 0)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Financial Summary */}
+              <div className="bg-blue-50 rounded-lg p-4 space-y-2">
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-600">Total Amount</span>
+                  <span className="font-bold text-gray-800">{formatCurrency(viewingInvoice.totalAmount || 0)}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-600">Amount Paid</span>
+                  <span className="font-medium text-green-600">{formatCurrency(viewingInvoice.amountPaid || 0)}</span>
+                </div>
+                <div className="flex justify-between text-sm border-t border-blue-200 pt-2">
+                  <span className="font-bold text-gray-800">Balance Due</span>
+                  <span className="font-bold text-red-600">{formatCurrency((viewingInvoice.totalAmount || 0) - (viewingInvoice.amountPaid || 0))}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="px-6 py-4 border-t border-gray-200 flex justify-end gap-2 sticky bottom-0 bg-white">
+              <button onClick={() => { printInvoice(viewingInvoice); }}
+                className="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition text-sm inline-flex items-center gap-1">
+                <Printer size={14} /> Print
+              </button>
+              {viewingInvoice.status !== 'paid' && viewingInvoice.status !== 'cancelled' && (user?.role === 'admin' || user?.role === 'receptionist') && (
+                <button onClick={() => { const inv = viewingInvoice; setViewingInvoice(null); setSelectedInvoice(inv); setPaymentData({ amountPaid: '', paymentMethod: 'cash' }); setShowPaymentModal(true); }}
+                  className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition text-sm inline-flex items-center gap-1">
+                  <Banknote size={14} /> Record Payment
+                </button>
+              )}
+              <button onClick={() => setViewingInvoice(null)}
+                className="bg-gray-300 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-400 transition text-sm">
+                Close
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -387,7 +485,7 @@ const BillingPage: React.FC = () => {
                       </div>
                       <div className="w-24 text-right">
                         <label className="block text-xs font-medium text-gray-600 mb-1">Total</label>
-                        <p className="py-1.5 text-sm font-medium">${(service.totalPrice || 0).toFixed(2)}</p>
+                        <p className="py-1.5 text-sm font-medium">{formatCurrency(service.totalPrice || 0)}</p>
                       </div>
                       <button type="button" onClick={() => removeServiceLine(index)}
                         className="text-red-500 hover:text-red-700 pb-1" disabled={formData.services.length <= 1}>
@@ -407,17 +505,17 @@ const BillingPage: React.FC = () => {
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Discount ($)</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Discount ({CURRENCY_SYMBOL})</label>
                   <input type="number" min="0" step="0.01" value={formData.discount}
                     onChange={(e) => setFormData({ ...formData, discount: parseFloat(e.target.value) || 0 })}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" />
                 </div>
                 <div className="bg-blue-50 rounded-lg p-3">
-                  <p className="text-xs text-gray-600">Subtotal: ${getSubtotal().toFixed(2)}</p>
-                  <p className="text-xs text-gray-600">Tax: ${((getSubtotal() * (formData.taxRate || 0)) / 100).toFixed(2)}</p>
-                  <p className="text-xs text-gray-600">Discount: -${(formData.discount || 0).toFixed(2)}</p>
+                  <p className="text-xs text-gray-600">Subtotal: {formatCurrency(getSubtotal())}</p>
+                  <p className="text-xs text-gray-600">Tax: {formatCurrency((getSubtotal() * (formData.taxRate || 0)) / 100)}</p>
+                  <p className="text-xs text-gray-600">Discount: -{formatCurrency(formData.discount || 0)}</p>
                   <p className="text-sm font-bold text-gray-800 border-t mt-1 pt-1">
-                    Total: ${(getSubtotal() + (getSubtotal() * (formData.taxRate || 0)) / 100 - (formData.discount || 0)).toFixed(2)}
+                    Total: {formatCurrency(getSubtotal() + (getSubtotal() * (formData.taxRate || 0)) / 100 - (formData.discount || 0))}
                   </p>
                 </div>
               </div>
@@ -458,10 +556,10 @@ const BillingPage: React.FC = () => {
               <div className="bg-gray-50 p-4 rounded-lg space-y-1">
                 <p className="text-sm text-gray-600">Invoice: <span className="font-medium">{selectedInvoice.invoiceNumber}</span></p>
                 <p className="text-sm text-gray-600">Patient: <span className="font-medium">{getPatientName(selectedInvoice)}</span></p>
-                <p className="text-sm text-gray-600">Total Amount: <span className="font-medium">${(selectedInvoice.totalAmount || 0).toFixed(2)}</span></p>
-                <p className="text-sm text-gray-600">Already Paid: <span className="font-medium text-green-600">${(selectedInvoice.amountPaid || 0).toFixed(2)}</span></p>
+                <p className="text-sm text-gray-600">Total Amount: <span className="font-medium">{formatCurrency(selectedInvoice.totalAmount || 0)}</span></p>
+                <p className="text-sm text-gray-600">Already Paid: <span className="font-medium text-green-600">{formatCurrency(selectedInvoice.amountPaid || 0)}</span></p>
                 <p className="text-sm font-bold text-red-600 border-t pt-1 mt-1">
-                  Balance Due: ${((selectedInvoice.totalAmount || 0) - (selectedInvoice.amountPaid || 0)).toFixed(2)}
+                  Balance Due: {formatCurrency((selectedInvoice.totalAmount || 0) - (selectedInvoice.amountPaid || 0))}
                 </p>
               </div>
               <div>

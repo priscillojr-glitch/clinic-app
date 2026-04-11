@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { analyticsService } from '../services/api';
-import { BarChart3, TrendingUp, Users, Calendar, DollarSign, Activity } from 'lucide-react';
+import { BarChart3, TrendingUp, Users, Calendar, Banknote, Activity } from 'lucide-react';
+import { CURRENCY_SYMBOL } from '../config/locale';
 
 interface AnalyticsData {
   overview: {
@@ -41,8 +42,8 @@ const AnalyticsPage: React.FC = () => {
     { label: 'Total Patients', value: overview.totalPatients, sub: `+${overview.newPatientsThisMonth} this month`, icon: Users, color: 'blue' },
     { label: 'Total Appointments', value: overview.totalAppointments, sub: `${overview.monthlyAppointments} this month`, icon: Calendar, color: 'green' },
     { label: 'Completed', value: overview.completedAppointments, sub: `${overview.scheduledAppointments} scheduled`, icon: Activity, color: 'purple' },
-    { label: 'Total Revenue', value: `$${overview.totalRevenue.toLocaleString()}`, sub: `$${overview.monthlyRevenue.toLocaleString()} this month`, icon: DollarSign, color: 'orange' },
-    { label: 'Pending Amount', value: `$${overview.pendingAmount.toLocaleString()}`, sub: `${overview.cancelledAppointments} cancelled`, icon: TrendingUp, color: 'red' },
+    { label: 'Total Revenue', value: `${CURRENCY_SYMBOL}${overview.totalRevenue.toLocaleString()}`, sub: `${CURRENCY_SYMBOL}${overview.monthlyRevenue.toLocaleString()} this month`, icon: Banknote, color: 'orange' },
+    { label: 'Pending Amount', value: `${CURRENCY_SYMBOL}${overview.pendingAmount.toLocaleString()}`, sub: `${overview.cancelledAppointments} cancelled`, icon: TrendingUp, color: 'red' },
   ];
 
   const colorMap: Record<string, string> = {
@@ -86,7 +87,7 @@ const AnalyticsPage: React.FC = () => {
           <div className="flex items-end gap-2 h-48">
             {charts.revenueByMonth.map((r, i) => (
               <div key={i} className="flex-1 flex flex-col items-center">
-                <span className="text-xs text-gray-500 mb-1">${r.revenue}</span>
+                <span className="text-xs text-gray-500 mb-1">{CURRENCY_SYMBOL}{r.revenue}</span>
                 <div className="w-full bg-blue-500 rounded-t" style={{ height: `${(r.revenue / maxRevenue) * 100}%`, minHeight: r.revenue > 0 ? '4px' : '0' }} />
                 <span className="text-xs text-gray-500 mt-1">{r.month}</span>
               </div>

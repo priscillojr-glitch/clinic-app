@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { appointmentService, patientService, authService } from '../services/api';
-import { Plus, Trash2, Edit, AlertCircle, Search, X, CalendarDays, List, CheckCircle, PlayCircle, XCircle, UserCheck } from 'lucide-react';
+import { Plus, Trash2, Edit, AlertCircle, Search, X, CalendarDays, List, CheckCircle, PlayCircle, XCircle, UserCheck, Eye, Clock, User, Stethoscope, FileText } from 'lucide-react';
 
 interface Patient {
   _id: string;
@@ -52,10 +52,13 @@ const AppointmentsPage: React.FC = () => {
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [dateFilter, setDateFilter] = useState<'today' | ''>(() => {
+  const [dateFilter, setDateFilter] = useState<'today' | 'today-completed' | 'today-remaining' | 'this-week' | ''>(() => {
     const params = new URLSearchParams(location.search);
-    return params.get('filter') === 'today' ? 'today' : '';
+    const f = params.get('filter');
+    if (f === 'today' || f === 'today-completed' || f === 'today-remaining' || f === 'this-week') return f;
+    return '';
   });
+  const [viewingAppointment, setViewingAppointment] = useState<Appointment | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
   const [calendarDate, setCalendarDate] = useState(new Date());
   const [formData, setFormData] = useState<AppointmentFormData>({
@@ -181,9 +184,22 @@ const AppointmentsPage: React.FC = () => {
   };
 
   const filteredAppointments = appointments.filter((a) => {
-    if (dateFilter === 'today') {
+    if (dateFilter) {
       const today = new Date().toDateString();
-      if (new Date(a.appointmentDate).toDateString() !== today) return false;
+      const aptDate = new Date(a.appointmentDate);
+      if (dateFilter === 'today') {
+        if (aptDate.toDateString() !== today) return false;
+      } else if (dateFilter === 'today-completed') {
+        if (aptDate.toDateString() !== today || a.status !== 'completed') return false;
+      } else if (dateFilter === 'today-remaining') {
+        if (aptDate.toDateString() !== today || a.status === 'completed' || a.status === 'cancelled' || a.status === 'no-show') return false;
+      } else if (dateFilter === 'this-week') {
+        const now = new Date();
+        const endOfWeek = new Date(now);
+        endOfWeek.setDate(endOfWeek.getDate() + (7 - endOfWeek.getDay()));
+        endOfWeek.setHours(23, 59, 59, 999);
+        if (aptDate < now || aptDate > endOfWeek || a.status === 'cancelled' || a.status === 'no-show') return false;
+      }
     }
     const term = searchTerm.toLowerCase();
     return (
@@ -300,10 +316,13 @@ const AppointmentsPage: React.FC = () => {
         </div>
       </div>
 
-      {dateFilter === 'today' && (
+      {dateFilter && (
         <div className="mb-4 flex items-center gap-2">
           <span className="inline-flex items-center gap-1 bg-purple-100 text-purple-700 px-3 py-1 rounded-full text-sm font-medium">
-            Showing: Today's Appointments
+            Showing: {dateFilter === 'today' ? "Today's Appointments"
+              : dateFilter === 'today-completed' ? "Completed Today"
+              : dateFilter === 'today-remaining' ? "Remaining Today"
+              : dateFilter === 'this-week' ? "Upcoming This Week" : dateFilter}
             <button onClick={() => { setDateFilter(''); navigate('/appointments', { replace: true }); }}
               className="ml-1 hover:text-purple-900"><X size={14} /></button>
           </span>
@@ -349,8 +368,9 @@ const AppointmentsPage: React.FC = () => {
                 <div key={i} className={`min-h-[80px] border rounded p-1 ${isCurrentMonth ? 'bg-white' : 'bg-gray-50'} ${isToday ? 'border-blue-500 border-2' : 'border-gray-200'}`}>
                   <p className={`text-xs font-medium ${isCurrentMonth ? 'text-gray-700' : 'text-gray-400'}`}>{date.getDate()}</p>
                   {dayAppts.slice(0, 3).map((apt) => (
-                    <div key={apt._id} className={`text-xs px-1 py-0.5 mt-0.5 rounded truncate ${getStatusBadge(apt.status)}`}
-                      title={`${getPatientName(apt)} — ${apt.reason || 'No reason'}`}>
+                    <div key={apt._id} className={`text-xs px-1 py-0.5 mt-0.5 rounded truncate cursor-pointer hover:opacity-80 ${getStatusBadge(apt.status)}`}
+                      title={`${getPatientName(apt)} — ${apt.reason || 'No reason'}`}
+                      onClick={() => setViewingAppointment(apt)}>
                       {new Date(apt.appointmentDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} {getPatientName(apt).split(' ')[0]}
                     </div>
                   ))}
@@ -379,7 +399,8 @@ const AppointmentsPage: React.FC = () => {
             </thead>
             <tbody>
               {filteredAppointments.map((appointment) => (
-                <tr key={appointment._id} className="border-b border-gray-100 hover:bg-gray-50">
+                <tr key={appointment._id} className="border-b border-gray-100 hover:bg-gray-50 cursor-pointer"
+                  onClick={() => setViewingAppointment(appointment)}>
                   <td className="px-6 py-4 text-sm text-gray-700 font-mono">{appointment.appointmentId}</td>
                   <td className="px-6 py-4 text-sm text-gray-700">{getPatientName(appointment)}</td>
                   <td className="px-6 py-4 text-sm text-gray-700">{getDoctorName(appointment)}</td>
@@ -393,7 +414,7 @@ const AppointmentsPage: React.FC = () => {
                       {appointment.status}
                     </span>
                   </td>
-                  <td className="px-6 py-4 text-sm">
+                  <td className="px-6 py-4 text-sm" onClick={(e) => e.stopPropagation()}>
                     <div className="flex flex-wrap items-center gap-1">
                     {(user?.role === 'doctor' || user?.role === 'admin' || user?.role === 'receptionist') && (
                       <>
@@ -423,6 +444,103 @@ const AppointmentsPage: React.FC = () => {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Detail View Modal */}
+      {viewingAppointment && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 px-4" onClick={() => setViewingAppointment(null)}>
+          <div className="bg-white rounded-lg shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center sticky top-0 bg-white z-10">
+              <div className="flex items-center gap-2">
+                <Eye size={20} className="text-blue-600" />
+                <h2 className="text-lg font-semibold text-gray-800">Appointment Details</h2>
+              </div>
+              <button onClick={() => setViewingAppointment(null)} className="text-gray-500 hover:text-gray-700">
+                <X size={20} />
+              </button>
+            </div>
+            <div className="p-6 space-y-5">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-gray-500 font-mono">{viewingAppointment.appointmentId}</span>
+                <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusBadge(viewingAppointment.status)}`}>
+                  {viewingAppointment.status}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="flex items-start gap-3">
+                  <User size={18} className="text-gray-400 mt-0.5" />
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase tracking-wide">Patient</p>
+                    <p className="text-sm font-medium text-gray-800">{getPatientName(viewingAppointment)}</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <Stethoscope size={18} className="text-gray-400 mt-0.5" />
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase tracking-wide">Doctor</p>
+                    <p className="text-sm font-medium text-gray-800">{getDoctorName(viewingAppointment)}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="flex items-start gap-3">
+                  <CalendarDays size={18} className="text-gray-400 mt-0.5" />
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase tracking-wide">Date & Time</p>
+                    <p className="text-sm font-medium text-gray-800">
+                      {new Date(viewingAppointment.appointmentDate).toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+                    </p>
+                    <p className="text-sm text-gray-600">
+                      {new Date(viewingAppointment.appointmentDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <Clock size={18} className="text-gray-400 mt-0.5" />
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase tracking-wide">Duration</p>
+                    <p className="text-sm font-medium text-gray-800">{viewingAppointment.duration} minutes</p>
+                  </div>
+                </div>
+              </div>
+
+              {viewingAppointment.reason && (
+                <div className="flex items-start gap-3">
+                  <FileText size={18} className="text-gray-400 mt-0.5" />
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase tracking-wide">Reason for Visit</p>
+                    <p className="text-sm text-gray-800">{viewingAppointment.reason}</p>
+                  </div>
+                </div>
+              )}
+
+              {viewingAppointment.notes && (
+                <div className="flex items-start gap-3">
+                  <FileText size={18} className="text-gray-400 mt-0.5" />
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase tracking-wide">Notes</p>
+                    <p className="text-sm text-gray-800 whitespace-pre-wrap">{viewingAppointment.notes}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="px-6 py-4 border-t border-gray-200 flex justify-end gap-2 sticky bottom-0 bg-white">
+              {(user?.role === 'doctor' || user?.role === 'admin' || user?.role === 'receptionist') && (
+                <button onClick={() => { const apt = viewingAppointment; setViewingAppointment(null); handleEdit(apt); }}
+                  className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition text-sm inline-flex items-center gap-1">
+                  <Edit size={14} /> Edit
+                </button>
+              )}
+              <button onClick={() => setViewingAppointment(null)}
+                className="bg-gray-300 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-400 transition text-sm">
+                Close
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

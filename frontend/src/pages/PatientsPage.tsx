@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { patientService } from '../services/api';
-import { Plus, Trash2, Edit, AlertCircle, Search, X } from 'lucide-react';
+import { Plus, Trash2, Edit, AlertCircle, Search, X, Eye, User, Phone, Mail, MapPin, Heart, Shield, AlertTriangle, FileText } from 'lucide-react';
+import { PHONE_PLACEHOLDER } from '../config/locale';
 
 interface EmergencyContact {
   name: string;
@@ -87,6 +88,7 @@ const PatientsPage: React.FC = () => {
   const [genderFilter, setGenderFilter] = useState('');
   const [bloodTypeFilter, setBloodTypeFilter] = useState('');
   const [formData, setFormData] = useState<PatientFormData>(emptyForm);
+  const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
 
   useEffect(() => {
     fetchPatients();
@@ -257,7 +259,8 @@ const PatientsPage: React.FC = () => {
             </thead>
             <tbody>
               {filteredPatients.map((patient) => (
-                <tr key={patient._id} className="border-b border-gray-100 hover:bg-gray-50">
+                <tr key={patient._id} className="border-b border-gray-100 hover:bg-gray-50 cursor-pointer"
+                  onClick={() => setViewingPatient(patient)}>
                   <td className="px-6 py-4 text-sm text-gray-700 font-mono">{patient.patientId}</td>
                   <td className="px-6 py-4 text-sm text-gray-700 font-medium">
                     {patient.firstName} {patient.lastName}
@@ -266,26 +269,174 @@ const PatientsPage: React.FC = () => {
                   <td className="px-6 py-4 text-sm text-gray-700">{patient.phone || '-'}</td>
                   <td className="px-6 py-4 text-sm text-gray-700 capitalize">{patient.gender || '-'}</td>
                   <td className="px-6 py-4 text-sm text-gray-700">{patient.bloodType || '-'}</td>
-                  <td className="px-6 py-4 text-sm space-x-2">
-                    <button
-                      onClick={() => handleEdit(patient)}
-                      className="text-blue-600 hover:text-blue-700 inline-flex items-center gap-1"
-                    >
-                      <Edit size={16} />
-                    </button>
-                    {user?.role === 'admin' && (
-                      <button
-                        onClick={() => handleDelete(patient._id)}
-                        className="text-red-600 hover:text-red-700 inline-flex items-center gap-1"
-                      >
-                        <Trash2 size={16} />
+                  <td className="px-6 py-4 text-sm" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center gap-1">
+                      <button onClick={() => handleEdit(patient)}
+                        className="bg-blue-100 text-blue-700 hover:bg-blue-200 px-2 py-1 rounded text-xs inline-flex items-center gap-1">
+                        <Edit size={14} /> Edit
                       </button>
-                    )}
+                      {user?.role === 'admin' && (
+                        <button onClick={() => handleDelete(patient._id)}
+                          className="bg-red-100 text-red-700 hover:bg-red-200 px-2 py-1 rounded text-xs inline-flex items-center gap-1">
+                          <Trash2 size={14} /> Delete
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {/* Detail View Modal */}
+      {viewingPatient && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 px-4" onClick={() => setViewingPatient(null)}>
+          <div className="bg-white rounded-lg shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center sticky top-0 bg-white z-10">
+              <div className="flex items-center gap-2">
+                <Eye size={20} className="text-blue-600" />
+                <h2 className="text-lg font-semibold text-gray-800">Patient Details</h2>
+              </div>
+              <button onClick={() => setViewingPatient(null)} className="text-gray-500 hover:text-gray-700">
+                <X size={20} />
+              </button>
+            </div>
+            <div className="p-6 space-y-5">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-gray-500 font-mono">{viewingPatient.patientId}</span>
+                {viewingPatient.gender && (
+                  <span className="px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700 capitalize">{viewingPatient.gender}</span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
+                  <User size={24} className="text-blue-600" />
+                </div>
+                <div>
+                  <p className="text-lg font-semibold text-gray-800">{viewingPatient.firstName} {viewingPatient.lastName}</p>
+                  {viewingPatient.dateOfBirth && (
+                    <p className="text-sm text-gray-500">Born: {new Date(viewingPatient.dateOfBirth).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                {viewingPatient.email && (
+                  <div className="flex items-start gap-3">
+                    <Mail size={18} className="text-gray-400 mt-0.5" />
+                    <div>
+                      <p className="text-xs text-gray-500 uppercase tracking-wide">Email</p>
+                      <p className="text-sm text-gray-800">{viewingPatient.email}</p>
+                    </div>
+                  </div>
+                )}
+                {viewingPatient.phone && (
+                  <div className="flex items-start gap-3">
+                    <Phone size={18} className="text-gray-400 mt-0.5" />
+                    <div>
+                      <p className="text-xs text-gray-500 uppercase tracking-wide">Phone</p>
+                      <p className="text-sm text-gray-800">{viewingPatient.phone}</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {(viewingPatient.address || viewingPatient.city) && (
+                <div className="flex items-start gap-3">
+                  <MapPin size={18} className="text-gray-400 mt-0.5" />
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase tracking-wide">Address</p>
+                    <p className="text-sm text-gray-800">
+                      {[viewingPatient.address, viewingPatient.city, viewingPatient.state, viewingPatient.zipCode].filter(Boolean).join(', ')}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Medical Info */}
+              <div>
+                <p className="text-xs text-gray-500 uppercase tracking-wide mb-2">Medical Information</p>
+                <div className="bg-gray-50 rounded-lg p-4 grid grid-cols-3 gap-4">
+                  <div>
+                    <p className="text-xs text-gray-500">Blood Type</p>
+                    <p className="text-sm font-medium text-gray-800">{viewingPatient.bloodType || '-'}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500">Height</p>
+                    <p className="text-sm font-medium text-gray-800">{viewingPatient.height ? `${viewingPatient.height} cm` : '-'}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-500">Weight</p>
+                    <p className="text-sm font-medium text-gray-800">{viewingPatient.weight ? `${viewingPatient.weight} kg` : '-'}</p>
+                  </div>
+                </div>
+              </div>
+
+              {viewingPatient.allergies && viewingPatient.allergies.length > 0 && (
+                <div className="flex items-start gap-3">
+                  <AlertTriangle size={18} className="text-orange-400 mt-0.5" />
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase tracking-wide">Allergies</p>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {viewingPatient.allergies.map((a, i) => (
+                        <span key={i} className="bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full text-xs">{a}</span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {(viewingPatient.insuranceProvider || viewingPatient.insurancePolicyNumber) && (
+                <div className="flex items-start gap-3">
+                  <Shield size={18} className="text-gray-400 mt-0.5" />
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase tracking-wide">Insurance</p>
+                    <p className="text-sm text-gray-800">{viewingPatient.insuranceProvider || '-'}</p>
+                    {viewingPatient.insurancePolicyNumber && (
+                      <p className="text-xs text-gray-500">Policy: {viewingPatient.insurancePolicyNumber}</p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {viewingPatient.emergencyContact?.name && (
+                <div className="flex items-start gap-3">
+                  <Phone size={18} className="text-red-400 mt-0.5" />
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase tracking-wide">Emergency Contact</p>
+                    <p className="text-sm text-gray-800">{viewingPatient.emergencyContact.name} ({viewingPatient.emergencyContact.relationship})</p>
+                    <p className="text-xs text-gray-500">{viewingPatient.emergencyContact.phone}</p>
+                  </div>
+                </div>
+              )}
+
+              {viewingPatient.notes && (
+                <div className="flex items-start gap-3">
+                  <FileText size={18} className="text-gray-400 mt-0.5" />
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase tracking-wide">Notes</p>
+                    <p className="text-sm text-gray-800 whitespace-pre-wrap">{viewingPatient.notes}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="px-6 py-4 border-t border-gray-200 flex justify-end gap-2 sticky bottom-0 bg-white">
+              {(user?.role === 'admin' || user?.role === 'receptionist') && (
+                <button onClick={() => { const p = viewingPatient; setViewingPatient(null); handleEdit(p); }}
+                  className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition text-sm inline-flex items-center gap-1">
+                  <Edit size={14} /> Edit
+                </button>
+              )}
+              <button onClick={() => setViewingPatient(null)}
+                className="bg-gray-300 text-gray-800 px-4 py-2 rounded-lg hover:bg-gray-400 transition text-sm">
+                Close
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -340,7 +491,7 @@ const PatientsPage: React.FC = () => {
                     <input type="tel" value={formData.phone}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                      placeholder="+1 (555) 000-0000" />
+                      placeholder={PHONE_PLACEHOLDER} />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Date of Birth</label>

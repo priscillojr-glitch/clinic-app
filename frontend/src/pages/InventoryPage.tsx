@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { inventoryService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { Package, Plus, Search, X, AlertTriangle, RefreshCw } from 'lucide-react';
+import { Package, Plus, Search, X, AlertTriangle, RefreshCw, Edit2 } from 'lucide-react';
+import { CURRENCY_SYMBOL } from '../config/locale';
 
 interface InventoryItem {
   _id: string; itemId: string; name: string; category: string; description: string;
@@ -132,13 +133,15 @@ const InventoryPage: React.FC = () => {
                   {item.quantity} {item.unit}
                 </td>
                 <td className="px-4 py-3 text-sm text-right">{item.minStockLevel}</td>
-                <td className="px-4 py-3 text-sm text-right">${item.unitPrice?.toFixed(2)}</td>
+                <td className="px-4 py-3 text-sm text-right">{CURRENCY_SYMBOL}{item.unitPrice?.toFixed(2)}</td>
                 <td className="px-4 py-3 text-sm">{item.supplier || '-'}</td>
                 <td className="px-4 py-3 text-sm">{item.expiryDate ? new Date(item.expiryDate).toLocaleDateString() : '-'}</td>
-                <td className="px-4 py-3 flex gap-2">
+                <td className="px-4 py-3">
+                  <div className="flex gap-2">
                   {canRestock && (
-                    <button onClick={() => { setRestockItem(item); setShowRestockModal(true); }} className="text-green-600 hover:text-green-800" title="Restock">
-                      <RefreshCw size={16} />
+                    <button onClick={() => { setRestockItem(item); setShowRestockModal(true); }}
+                      className="inline-flex items-center gap-1 bg-green-100 text-green-700 hover:bg-green-200 px-2 py-1 rounded text-xs" title="Restock">
+                      <RefreshCw size={14} /> Restock
                     </button>
                   )}
                   {canManage && <button onClick={() => {
@@ -151,7 +154,8 @@ const InventoryPage: React.FC = () => {
                       expiryDate: item.expiryDate?.slice(0, 10) || '', location: item.location || '', notes: item.notes || '',
                     });
                     setShowModal(true);
-                  }} className="text-blue-600 hover:text-blue-800 text-sm">Edit</button>}
+                  }} className="inline-flex items-center gap-1 bg-blue-100 text-blue-700 hover:bg-blue-200 px-2 py-1 rounded text-xs"><Edit2 size={14} /> Edit</button>}
+                  </div>
                 </td>
               </tr>
             ))}

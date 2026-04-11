@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { prescriptionService, patientService, authService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { Plus, Search, Pill, X, Printer } from 'lucide-react';
+import { Plus, Search, Pill, X, Printer, Edit2 } from 'lucide-react';
 
 interface Medication { name: string; dosage: string; frequency: string; duration: string; route: string; instructions: string; }
 interface Prescription {
@@ -135,14 +135,19 @@ const PrescriptionsPage: React.FC = () => {
                 <td className="px-4 py-3 text-sm">{rx.medications?.map(m => m.name).join(', ')}</td>
                 <td className="px-4 py-3 text-sm">{new Date(rx.prescribedDate).toLocaleDateString()}</td>
                 <td className="px-4 py-3"><span className={`px-2 py-1 rounded-full text-xs font-medium ${statusColors[rx.status] || 'bg-gray-100'}`}>{rx.status}</span></td>
-                <td className="px-4 py-3 flex gap-2">
-                  <button onClick={() => handlePrint(rx)} className="text-gray-600 hover:text-blue-600" title="Print"><Printer size={16} /></button>
+                <td className="px-4 py-3">
+                  <div className="flex gap-2">
+                  <button onClick={() => handlePrint(rx)}
+                    className="inline-flex items-center gap-1 bg-gray-100 text-gray-700 hover:bg-gray-200 px-2 py-1 rounded text-xs" title="Print">
+                    <Printer size={14} /> Print
+                  </button>
                   {canCreate && <button onClick={() => {
                     setEditingId(rx._id);
                     setForm({ patientId: rx.patientId?._id || rx.patientId, doctorId: rx.doctorId?._id || rx.doctorId, notes: rx.notes || '', expiryDate: rx.expiryDate?.slice(0, 10) || '', status: rx.status });
                     setMedications(rx.medications?.length ? rx.medications : [{ ...emptyMed }]);
                     setShowModal(true);
-                  }} className="text-blue-600 hover:text-blue-800 text-sm">Edit</button>}
+                  }} className="inline-flex items-center gap-1 bg-blue-100 text-blue-700 hover:bg-blue-200 px-2 py-1 rounded text-xs"><Edit2 size={14} /> Edit</button>}
+                  </div>
                 </td>
               </tr>
             ))}

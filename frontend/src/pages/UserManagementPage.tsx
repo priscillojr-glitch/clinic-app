@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { authService } from '../services/api';
 import { AlertCircle, Search, X, UserPlus, UserX, UserCheck, KeyRound } from 'lucide-react';
+import { PHONE_PLACEHOLDER } from '../config/locale';
 
 interface User {
   _id: string;
@@ -226,17 +227,19 @@ const UserManagementPage: React.FC = () => {
                   <td className="px-6 py-4 text-sm text-gray-500">
                     {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : '-'}
                   </td>
-                  <td className="px-6 py-4 text-sm space-x-2">
+                  <td className="px-6 py-4 text-sm">
+                    <div className="flex gap-2">
                     <button onClick={() => { setResetTarget(user); setNewPassword(''); setError(''); }}
-                      className="inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs text-white bg-amber-600 hover:bg-amber-700 transition">
+                      className="inline-flex items-center gap-1 bg-amber-100 text-amber-700 hover:bg-amber-200 px-2 py-1 rounded text-xs transition">
                       <KeyRound size={14} /> Reset Pwd
                     </button>
                     <button onClick={() => toggleActive(user)}
-                      className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs text-white transition ${
-                        user.isActive ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded text-xs transition ${
+                        user.isActive ? 'bg-red-100 text-red-700 hover:bg-red-200' : 'bg-green-100 text-green-700 hover:bg-green-200'
                       }`}>
                       {user.isActive ? <><UserX size={14} /> Deactivate</> : <><UserCheck size={14} /> Activate</>}
                     </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -324,7 +327,7 @@ const UserManagementPage: React.FC = () => {
                 <input type="tel" value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-                  required placeholder="+1 (555) 000-0000" />
+                  required placeholder={PHONE_PLACEHOLDER} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Role *</label>

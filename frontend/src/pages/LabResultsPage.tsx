@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { labResultService, patientService, authService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { Plus, Search, TestTube2, X } from 'lucide-react';
+import { Plus, Search, TestTube2, X, Eye, Edit2 } from 'lucide-react';
 
 interface ResultParam { parameter: string; value: string; unit: string; referenceRange: string; flag: string; }
 interface LabResult {
@@ -117,14 +117,19 @@ const LabResultsPage: React.FC = () => {
                 <td className="px-4 py-3 text-sm capitalize">{r.testCategory}</td>
                 <td className="px-4 py-3 text-sm">{new Date(r.testDate).toLocaleDateString()}</td>
                 <td className="px-4 py-3"><span className={`px-2 py-1 rounded-full text-xs font-medium ${statusColors[r.status] || ''}`}>{r.status}</span></td>
-                <td className="px-4 py-3 flex gap-2">
-                  <button onClick={() => setViewingResult(r)} className="text-blue-600 hover:text-blue-800 text-sm">View</button>
+                <td className="px-4 py-3">
+                  <div className="flex gap-2">
+                  <button onClick={() => setViewingResult(r)}
+                    className="inline-flex items-center gap-1 bg-gray-100 text-gray-700 hover:bg-gray-200 px-2 py-1 rounded text-xs">
+                    <Eye size={14} /> View
+                  </button>
                   {canCreate && <button onClick={() => {
                     setEditingId(r._id);
                     setForm({ patientId: r.patientId?._id || r.patientId, doctorId: r.doctorId?._id || r.doctorId, testName: r.testName, testCategory: r.testCategory, summary: r.summary || '', notes: r.notes || '', status: r.status });
                     setResultParams(r.results?.length ? r.results : [{ ...emptyParam }]);
                     setShowModal(true);
-                  }} className="text-green-600 hover:text-green-800 text-sm">Edit</button>}
+                  }} className="inline-flex items-center gap-1 bg-blue-100 text-blue-700 hover:bg-blue-200 px-2 py-1 rounded text-xs"><Edit2 size={14} /> Edit</button>}
+                  </div>
                 </td>
               </tr>
             ))}
