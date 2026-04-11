@@ -6,10 +6,10 @@ const { auth } = require('../middleware/auth');
 
 const router = express.Router();
 
-// Register
+// Public register — patients only
 router.post('/register', async (req, res) => {
   try {
-    const { firstName, lastName, email, password, phone, role, specialization, licenseNumber } = req.body;
+    const { firstName, lastName, email, password, phone } = req.body;
 
     const existingUser = await User.findOne({ email });
     if (existingUser) {
@@ -22,9 +22,7 @@ router.post('/register', async (req, res) => {
       email,
       password,
       phone,
-      role,
-      specialization: role === 'doctor' ? specialization : undefined,
-      licenseNumber: role === 'doctor' ? licenseNumber : undefined,
+      role: 'patient',
     });
 
     await user.save();
@@ -44,6 +42,94 @@ router.post('/register', async (req, res) => {
         lastName: user.lastName,
         email: user.email,
         role: user.role,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Admin-only: create any user (staff or patient)
+router.post('/users', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Admin access required' });
+    }
+
+    const { firstName, lastName, email, password, phone, role, specialization, licenseNumber } = req.body;
+
+    const validRoles = ['doctor', 'nurse', 'receptionist', 'admin', 'patient'];
+    if (!validRoles.includes(role)) {
+      return res.status(400).json({ message: 'Invalid role' });
+    }
+
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      return res.status(400).json({ message: 'User already exists with this email' });
+    }
+
+    const user = new User({
+      firstName,
+      lastName,
+      email,
+      password,
+      phone,
+      role,
+      specialization: role === 'doctor' ? specialization : undefined,
+      licenseNumber: role === 'doctor' ? licenseNumber : undefined,
+    });
+
+    await user.save();
+
+    res.status(201).json({
+      message: `${role} account created successfully`,
+      user: {
+        id: user._id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        role: user.role,
+        isActive: user.isActive,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Admin-only: update user (toggle active, change role, etc.)
+router.put('/users/:id', auth, async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ message: 'Admin access required' });
+    }
+
+    const { firstName, lastName, phone, role, specialization, licenseNumber, isActive } = req.body;
+
+    const user = await User.findById(req.params.id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    if (firstName !== undefined) user.firstName = firstName;
+    if (lastName !== undefined) user.lastName = lastName;
+    if (phone !== undefined) user.phone = phone;
+    if (role !== undefined) user.role = role;
+    if (specialization !== undefined) user.specialization = specialization;
+    if (licenseNumber !== undefined) user.licenseNumber = licenseNumber;
+    if (isActive !== undefined) user.isActive = isActive;
+
+    await user.save();
+
+    res.json({
+      message: 'User updated successfully',
+      user: {
+        id: user._id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: user.email,
+        role: user.role,
+        isActive: user.isActive,
       },
     });
   } catch (error) {

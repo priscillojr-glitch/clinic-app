@@ -19,6 +19,7 @@ import InventoryPage from './pages/InventoryPage';
 import AnalyticsPage from './pages/AnalyticsPage';
 import AuditLogPage from './pages/AuditLogPage';
 import PatientPortalPage from './pages/PatientPortalPage';
+import UserManagementPage from './pages/UserManagementPage';
 
 const App: React.FC = () => {
   return (
@@ -114,6 +115,14 @@ const App: React.FC = () => {
               element={
                 <ProtectedRoute>
                   <AuditLogPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/users"
+              element={
+                <ProtectedRoute>
+                  <UserManagementPage />
                 </ProtectedRoute>
               }
             />

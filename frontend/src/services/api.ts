@@ -22,6 +22,8 @@ export const authService = {
   getCurrentUser: (): Promise<AxiosResponse> => api.get('/auth/me'),
   getUsers: (role?: string): Promise<AxiosResponse> => api.get(`/auth/users${role ? `?role=${role}` : ''}`),
   getDoctors: (): Promise<AxiosResponse> => api.get('/auth/users?role=doctor'),
+  createUser: (data: any): Promise<AxiosResponse> => api.post('/auth/users/create', data),
+  updateUser: (id: string, data: any): Promise<AxiosResponse> => api.put(`/auth/users/${id}`, data),
 };
 
 // Patient endpoints

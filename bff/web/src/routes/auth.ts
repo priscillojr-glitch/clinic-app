@@ -61,4 +61,38 @@ router.get('/me', async (req: Request, res: Response) => {
   res.status(result.status!).json({ message: result.error });
 });
 
+// Admin-only: create user (any role)
+router.post('/users/create', async (req: Request, res: Response) => {
+  const token = req.headers.authorization?.split(' ')[1];
+
+  if (!token) {
+    return res.status(401).json({ message: 'No token provided' });
+  }
+
+  const result = await apiCall('POST', `${AUTH_SERVICE}/api/auth/users`, req.body, token);
+
+  if (result.success) {
+    return res.status(201).json(result.data);
+  }
+
+  res.status(result.status!).json({ message: result.error });
+});
+
+// Admin-only: update user
+router.put('/users/:id', async (req: Request, res: Response) => {
+  const token = req.headers.authorization?.split(' ')[1];
+
+  if (!token) {
+    return res.status(401).json({ message: 'No token provided' });
+  }
+
+  const result = await apiCall('PUT', `${AUTH_SERVICE}/api/auth/users/${req.params.id}`, req.body, token);
+
+  if (result.success) {
+    return res.json(result.data);
+  }
+
+  res.status(result.status!).json({ message: result.error });
+});
+
 export default router;

@@ -1,12 +1,65 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { LogOut, Menu, X, Home, Users, Calendar, FileText, Stethoscope, Pill, TestTube2, Clock, Package, BarChart3, Shield, UserCircle } from 'lucide-react';
+import {
+  LogOut, Menu, X, Home, Users, Calendar, FileText, Stethoscope, Pill,
+  TestTube2, Clock, Package, BarChart3, Shield, UserCircle, ChevronDown, UserPlus, Settings
+} from 'lucide-react';
+
+interface DropdownItem {
+  to: string;
+  icon: React.ReactNode;
+  label: string;
+}
+
+interface DropdownProps {
+  label: string;
+  icon: React.ReactNode;
+  items: DropdownItem[];
+}
+
+const NavDropdown: React.FC<DropdownProps> = ({ label, icon, items }) => {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  if (items.length === 0) return null;
+
+  return (
+    <div className="relative" ref={ref}>
+      <button onClick={() => setOpen(!open)}
+        className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
+        {icon}
+        <span>{label}</span>
+        <ChevronDown size={14} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="absolute top-full left-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-50">
+          {items.map((item) => (
+            <Link key={item.to} to={item.to} onClick={() => setOpen(false)}
+              className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition">
+              {item.icon}
+              {item.label}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
 
 const Navbar: React.FC = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mobileSection, setMobileSection] = useState('');
 
   const handleLogout = () => {
     logout();
@@ -15,7 +68,31 @@ const Navbar: React.FC = () => {
 
   if (!user) return null;
 
-  const isStaff = user.role === 'admin' || user.role === 'receptionist' || user.role === 'doctor' || user.role === 'nurse';
+  const r = user.role;
+  const isStaff = r === 'admin' || r === 'receptionist' || r === 'doctor' || r === 'nurse';
+  const isClinical = r === 'admin' || r === 'doctor' || r === 'nurse';
+
+  // Build dropdown items based on role
+  const clinicalItems: DropdownItem[] = [];
+  if (isClinical) clinicalItems.push({ to: '/medical-records', icon: <Stethoscope size={16} />, label: 'Medical Records' });
+  if (r === 'admin' || r === 'doctor') clinicalItems.push({ to: '/prescriptions', icon: <Pill size={16} />, label: 'Prescriptions' });
+  if (isClinical) clinicalItems.push({ to: '/lab-results', icon: <TestTube2 size={16} />, label: 'Lab Results' });
+
+  const operationsItems: DropdownItem[] = [];
+  if (r === 'admin' || r === 'receptionist' || r === 'patient') operationsItems.push({ to: '/billing', icon: <FileText size={16} />, label: 'Billing' });
+  if (isStaff) operationsItems.push({ to: '/schedules', icon: <Clock size={16} />, label: 'Schedules' });
+  if (r === 'admin' || r === 'nurse') operationsItems.push({ to: '/inventory', icon: <Package size={16} />, label: 'Inventory' });
+
+  const adminItems: DropdownItem[] = [];
+  if (r === 'admin') {
+    adminItems.push({ to: '/users', icon: <UserPlus size={16} />, label: 'Users' });
+    adminItems.push({ to: '/analytics', icon: <BarChart3 size={16} />, label: 'Analytics' });
+    adminItems.push({ to: '/audit-logs', icon: <Shield size={16} />, label: 'Audit Logs' });
+  }
+
+  const toggleMobileSection = (section: string) => {
+    setMobileSection(mobileSection === section ? '' : section);
+  };
 
   return (
     <nav className="bg-white shadow-md">
@@ -34,67 +111,28 @@ const Navbar: React.FC = () => {
               <Home size={18} />
               <span>Dashboard</span>
             </Link>
-            {(user.role === 'admin' || user.role === 'receptionist' || user.role === 'doctor') && (
+            {(r === 'admin' || r === 'receptionist' || r === 'doctor') && (
               <Link to="/patients" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
                 <Users size={18} />
                 <span>Patients</span>
               </Link>
             )}
-            {(user.role !== 'nurse') && (
+            {r !== 'nurse' && (
               <Link to="/appointments" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
                 <Calendar size={18} />
                 <span>Appointments</span>
               </Link>
             )}
-            {(user.role === 'admin' || user.role === 'receptionist' || user.role === 'patient') && (
-              <Link to="/billing" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
-                <FileText size={18} />
-                <span>Billing</span>
-              </Link>
+            {clinicalItems.length > 0 && (
+              <NavDropdown label="Clinical" icon={<Stethoscope size={18} />} items={clinicalItems} />
             )}
-            {(user.role === 'admin' || user.role === 'doctor' || user.role === 'nurse') && (
-              <Link to="/medical-records" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
-                <Stethoscope size={18} />
-                <span>Records</span>
-              </Link>
+            {operationsItems.length > 0 && (
+              <NavDropdown label="Operations" icon={<Settings size={18} />} items={operationsItems} />
             )}
-            {(user.role === 'admin' || user.role === 'doctor') && (
-              <Link to="/prescriptions" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
-                <Pill size={18} />
-                <span>Rx</span>
-              </Link>
+            {adminItems.length > 0 && (
+              <NavDropdown label="Admin" icon={<Shield size={18} />} items={adminItems} />
             )}
-            {(user.role === 'admin' || user.role === 'doctor' || user.role === 'nurse') && (
-              <Link to="/lab-results" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
-                <TestTube2 size={18} />
-                <span>Lab</span>
-              </Link>
-            )}
-            {isStaff && (
-              <Link to="/schedules" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
-                <Clock size={18} />
-                <span>Schedules</span>
-              </Link>
-            )}
-            {(user.role === 'admin' || user.role === 'nurse') && (
-              <Link to="/inventory" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
-                <Package size={18} />
-                <span>Inventory</span>
-              </Link>
-            )}
-            {user.role === 'admin' && (
-              <>
-                <Link to="/analytics" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
-                  <BarChart3 size={18} />
-                  <span>Analytics</span>
-                </Link>
-                <Link to="/audit-logs" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
-                  <Shield size={18} />
-                  <span>Audit</span>
-                </Link>
-              </>
-            )}
-            {user.role === 'patient' && (
+            {r === 'patient' && (
               <Link to="/portal" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
                 <UserCircle size={18} />
                 <span>My Portal</span>
@@ -109,20 +147,13 @@ const Navbar: React.FC = () => {
                 <p className="text-sm font-medium text-gray-700">{user.firstName} {user.lastName}</p>
                 <p className="text-xs text-gray-500 capitalize">{user.role}</p>
               </div>
-              <button
-                onClick={handleLogout}
-                className="p-2 text-gray-600 hover:text-red-600 transition"
-                title="Logout"
-              >
+              <button onClick={handleLogout} className="p-2 text-gray-600 hover:text-red-600 transition" title="Logout">
                 <LogOut size={20} />
               </button>
             </div>
 
             {/* Mobile Menu Button */}
-            <button
-              className="md:hidden text-gray-700"
-              onClick={() => setMenuOpen(!menuOpen)}
-            >
+            <button className="md:hidden text-gray-700" onClick={() => setMenuOpen(!menuOpen)}>
               {menuOpen ? <X size={24} /> : <Menu size={24} />}
             </button>
           </div>
@@ -134,65 +165,84 @@ const Navbar: React.FC = () => {
             <Link to="/dashboard" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
               Dashboard
             </Link>
-            {(user.role === 'admin' || user.role === 'receptionist' || user.role === 'doctor') && (
+            {(r === 'admin' || r === 'receptionist' || r === 'doctor') && (
               <Link to="/patients" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
                 Patients
               </Link>
             )}
-            {(user.role !== 'nurse') && (
+            {r !== 'nurse' && (
               <Link to="/appointments" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
                 Appointments
               </Link>
             )}
-            {(user.role === 'admin' || user.role === 'receptionist' || user.role === 'patient') && (
-              <Link to="/billing" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
-                Billing
-              </Link>
+
+            {clinicalItems.length > 0 && (
+              <div>
+                <button onClick={() => toggleMobileSection('clinical')}
+                  className="flex items-center justify-between w-full py-2 text-gray-700 hover:text-blue-600">
+                  <span>Clinical</span>
+                  <ChevronDown size={16} className={`transition-transform ${mobileSection === 'clinical' ? 'rotate-180' : ''}`} />
+                </button>
+                {mobileSection === 'clinical' && (
+                  <div className="pl-4 border-l-2 border-blue-200 ml-2">
+                    {clinicalItems.map((item) => (
+                      <Link key={item.to} to={item.to} className="block py-1.5 text-sm text-gray-600 hover:text-blue-600"
+                        onClick={() => setMenuOpen(false)}>
+                        {item.label}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
-            {(user.role === 'admin' || user.role === 'doctor' || user.role === 'nurse') && (
-              <Link to="/medical-records" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
-                Medical Records
-              </Link>
+
+            {operationsItems.length > 0 && (
+              <div>
+                <button onClick={() => toggleMobileSection('operations')}
+                  className="flex items-center justify-between w-full py-2 text-gray-700 hover:text-blue-600">
+                  <span>Operations</span>
+                  <ChevronDown size={16} className={`transition-transform ${mobileSection === 'operations' ? 'rotate-180' : ''}`} />
+                </button>
+                {mobileSection === 'operations' && (
+                  <div className="pl-4 border-l-2 border-blue-200 ml-2">
+                    {operationsItems.map((item) => (
+                      <Link key={item.to} to={item.to} className="block py-1.5 text-sm text-gray-600 hover:text-blue-600"
+                        onClick={() => setMenuOpen(false)}>
+                        {item.label}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
-            {(user.role === 'admin' || user.role === 'doctor') && (
-              <Link to="/prescriptions" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
-                Prescriptions
-              </Link>
+
+            {adminItems.length > 0 && (
+              <div>
+                <button onClick={() => toggleMobileSection('admin')}
+                  className="flex items-center justify-between w-full py-2 text-gray-700 hover:text-blue-600">
+                  <span>Admin</span>
+                  <ChevronDown size={16} className={`transition-transform ${mobileSection === 'admin' ? 'rotate-180' : ''}`} />
+                </button>
+                {mobileSection === 'admin' && (
+                  <div className="pl-4 border-l-2 border-blue-200 ml-2">
+                    {adminItems.map((item) => (
+                      <Link key={item.to} to={item.to} className="block py-1.5 text-sm text-gray-600 hover:text-blue-600"
+                        onClick={() => setMenuOpen(false)}>
+                        {item.label}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
-            {(user.role === 'admin' || user.role === 'doctor' || user.role === 'nurse') && (
-              <Link to="/lab-results" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
-                Lab Results
-              </Link>
-            )}
-            {isStaff && (
-              <Link to="/schedules" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
-                Schedules
-              </Link>
-            )}
-            {(user.role === 'admin' || user.role === 'nurse') && (
-              <Link to="/inventory" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
-                Inventory
-              </Link>
-            )}
-            {user.role === 'admin' && (
-              <>
-                <Link to="/analytics" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
-                  Analytics
-                </Link>
-                <Link to="/audit-logs" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
-                  Audit Logs
-                </Link>
-              </>
-            )}
-            {user.role === 'patient' && (
+
+            {r === 'patient' && (
               <Link to="/portal" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
                 My Portal
               </Link>
             )}
-            <button
-              onClick={handleLogout}
-              className="block w-full text-left py-2 text-red-600 hover:text-red-700 border-t mt-2 pt-2"
-            >
+            <button onClick={handleLogout}
+              className="block w-full text-left py-2 text-red-600 hover:text-red-700 border-t mt-2 pt-2">
               Logout
             </button>
           </div>
