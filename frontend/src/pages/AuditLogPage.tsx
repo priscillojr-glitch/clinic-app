@@ -94,11 +94,32 @@ const AuditLogPage: React.FC = () => {
                       return (
                         <ul className="space-y-0.5">
                           {Object.entries(parsed).map(([k, v]) => {
-                            let display = String(v);
-                            if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(v)) {
+                            // Skip raw ObjectId fields — internal IDs, not meaningful here
+                            if (k.endsWith('Id') && typeof v === 'string' && /^[a-f0-9]{24}$/i.test(v)) return null;
+
+                            let display: React.ReactNode;
+
+                            if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)) {
+                              // ISO date string (with or without seconds)
                               const d = new Date(v);
-                              if (!isNaN(d.getTime())) display = d.toLocaleString();
+                              display = !isNaN(d.getTime()) ? d.toLocaleString() : v;
+                            } else if (Array.isArray(v)) {
+                              // Array of primitives or objects (e.g. symptoms, diagnosis)
+                              display = v.map(item =>
+                                item && typeof item === 'object'
+                                  ? Object.values(item as Record<string, unknown>).filter(Boolean).join(' ')
+                                  : String(item)
+                              ).join('; ');
+                            } else if (v && typeof v === 'object') {
+                              // Nested object (e.g. vitalSigns)
+                              display = Object.entries(v as Record<string, unknown>)
+                                .filter(([, sv]) => sv !== null && sv !== undefined && sv !== '')
+                                .map(([sk, sv]) => `${sk}: ${sv}`)
+                                .join(', ');
+                            } else {
+                              display = String(v);
                             }
+
                             return (
                               <li key={k}><span className="font-medium text-gray-700">{k}:</span> {display}</li>
                             );

@@ -249,10 +249,22 @@ const MedicalRecordsPage: React.FC = () => {
               <div className="border rounded-lg p-4">
                 <h3 className="font-medium mb-2">Vital Signs</h3>
                 <div className="grid grid-cols-4 gap-3">
-                  <input type="text" placeholder="BP (120/80)" value={form.bloodPressure} onChange={e => setForm({...form, bloodPressure: e.target.value})} className="border rounded p-2" />
-                  <input type="number" placeholder="Heart Rate" value={form.heartRate} onChange={e => setForm({...form, heartRate: e.target.value})} className="border rounded p-2" />
-                  <input type="number" step="0.1" placeholder="Temp °C" value={form.temperature} onChange={e => setForm({...form, temperature: e.target.value})} className="border rounded p-2" />
-                  <input type="number" placeholder="SpO2 %" value={form.oxygenSaturation} onChange={e => setForm({...form, oxygenSaturation: e.target.value})} className="border rounded p-2" />
+                  <div>
+                    <label className="block text-xs text-gray-500 mb-1">Blood Pressure</label>
+                    <input type="text" placeholder="120/80" value={form.bloodPressure} onChange={e => setForm({...form, bloodPressure: e.target.value})} className="w-full border rounded p-2" />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-500 mb-1">Heart Rate (bpm)</label>
+                    <input type="number" placeholder="72" value={form.heartRate} onChange={e => setForm({...form, heartRate: e.target.value})} className="w-full border rounded p-2" />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-500 mb-1">Temperature (°C)</label>
+                    <input type="number" step="0.1" placeholder="36.5" value={form.temperature} onChange={e => setForm({...form, temperature: e.target.value})} className="w-full border rounded p-2" />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-500 mb-1">SpO2 (%)</label>
+                    <input type="number" placeholder="98" value={form.oxygenSaturation} onChange={e => setForm({...form, oxygenSaturation: e.target.value})} className="w-full border rounded p-2" />
+                  </div>
                 </div>
               </div>
               <div className="border rounded-lg p-4">
