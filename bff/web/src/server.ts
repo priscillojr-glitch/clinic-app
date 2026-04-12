@@ -66,17 +66,31 @@ app.use((req: Request, res: Response, next: NextFunction) => {
       if (req.originalUrl.includes('/register')) action = 'CREATE';
 
       const MEDICAL_SERVICE = process.env.MEDICAL_SERVICE_URL;
+
+      // Build sanitized details: strip sensitive fields then serialize body
+      const SENSITIVE_FIELDS = ['password', 'newPassword', 'currentPassword', 'token', 'secret'];
+      let detailsPayload: Record<string, any> | undefined;
+      if (req.body && typeof req.body === 'object' && Object.keys(req.body).length > 0) {
+        detailsPayload = { ...req.body };
+        for (const field of SENSITIVE_FIELDS) {
+          if (detailsPayload && field in detailsPayload) detailsPayload[field] = '[REDACTED]';
+        }
+      }
+      const details = detailsPayload
+        ? JSON.stringify(detailsPayload)
+        : `${req.method} ${req.originalUrl || req.path}`;
+
       apiCall('POST', `${MEDICAL_SERVICE}/api/audit-logs`, {
         action,
         resource,
         resourceId,
-        userId,
+        ...(userId ? { userId } : {}),
         userEmail,
         userRole,
         method: req.method,
         path: req.originalUrl || req.path,
         statusCode: res.statusCode,
-        details: `${req.method} ${req.originalUrl || req.path}`,
+        details,
         timestamp: new Date(),
       }).catch(() => { /* fire and forget */ });
     } catch { /* never let audit logging break requests */ }

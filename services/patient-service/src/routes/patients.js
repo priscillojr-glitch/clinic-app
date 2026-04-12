@@ -1,5 +1,6 @@
 const express = require('express');
 const Patient = require('../../shared/models/Patient');
+const User = require('../../shared/models/User');
 const { auth, authorize } = require('../middleware/auth');
 
 const router = express.Router();
@@ -65,6 +66,11 @@ router.put('/:id', auth, authorize('admin', 'receptionist', 'patient'), async (r
   try {
     const patient = await Patient.findByIdAndUpdate(req.params.id, req.body, { new: true });
     if (!patient) return res.status(404).json({ message: 'Patient not found' });
+    // Sync user isActive when patient record is reactivated
+    if (req.body.isActive === true) {
+      if (patient.userId) await User.findByIdAndUpdate(patient.userId, { isActive: true });
+      else if (patient.email) await User.findOneAndUpdate({ email: patient.email }, { isActive: true });
+    }
     res.json(patient);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -76,6 +82,9 @@ router.delete('/:id', auth, authorize('admin'), async (req, res) => {
   try {
     const patient = await Patient.findByIdAndUpdate(req.params.id, { isActive: false }, { new: true });
     if (!patient) return res.status(404).json({ message: 'Patient not found' });
+    // Also deactivate the linked user account so they cannot log in
+    if (patient.userId) await User.findByIdAndUpdate(patient.userId, { isActive: false });
+    else if (patient.email) await User.findOneAndUpdate({ email: patient.email }, { isActive: false });
     res.json({ message: 'Patient deactivated successfully' });
   } catch (error) {
     res.status(500).json({ message: error.message });

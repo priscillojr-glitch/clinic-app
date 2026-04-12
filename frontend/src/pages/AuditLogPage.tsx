@@ -86,7 +86,30 @@ const AuditLogPage: React.FC = () => {
                   <div>{log.userEmail || '-'}</div>
                   <div className="text-xs text-gray-400 capitalize">{log.userRole}</div>
                 </td>
-                <td className="px-4 py-3 text-sm text-gray-600">{log.details || `${log.method || ''} ${log.path || ''}`}</td>
+                <td className="px-4 py-3 text-sm text-gray-600">
+                  {(() => {
+                    const raw = log.details || `${log.method || ''} ${log.path || ''}`;
+                    try {
+                      const parsed = JSON.parse(raw);
+                      return (
+                        <ul className="space-y-0.5">
+                          {Object.entries(parsed).map(([k, v]) => {
+                            let display = String(v);
+                            if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(v)) {
+                              const d = new Date(v);
+                              if (!isNaN(d.getTime())) display = d.toLocaleString();
+                            }
+                            return (
+                              <li key={k}><span className="font-medium text-gray-700">{k}:</span> {display}</li>
+                            );
+                          })}
+                        </ul>
+                      );
+                    } catch {
+                      return raw;
+                    }
+                  })()}
+                </td>
               </tr>
             ))}
           </tbody>

@@ -254,7 +254,12 @@ const DashboardPage: React.FC = () => {
               .sort((a, b) => new Date(a.appointmentDate).getTime() - new Date(b.appointmentDate).getTime())[0];
             const hasOverdue = patientInvoices.some((i: any) => i.status === 'overdue');
             const daysUntil = nextAppt
-              ? Math.ceil((new Date(nextAppt.appointmentDate).getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+              ? (() => {
+                  const apptDate = new Date(nextAppt.appointmentDate);
+                  const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                  const apptMidnight = new Date(apptDate.getFullYear(), apptDate.getMonth(), apptDate.getDate());
+                  return Math.round((apptMidnight.getTime() - todayMidnight.getTime()) / (1000 * 60 * 60 * 24));
+                })()
               : null;
             return (
               <>
