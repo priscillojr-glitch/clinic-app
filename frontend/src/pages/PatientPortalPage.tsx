@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { patientService, appointmentService, billingService, medicalRecordService, prescriptionService, labResultService } from '../services/api';
 import { User, Calendar, FileText, Banknote, Pill, TestTube2 } from 'lucide-react';
@@ -13,21 +14,23 @@ interface LabResult { _id: string; labResultId: string; testName: string; testDa
 
 const PatientPortalPage: React.FC = () => {
   const { user } = useAuth();
+  const location = useLocation();
   const [patient, setPatient] = useState<PatientInfo | null>(null);
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [records, setRecords] = useState<MedicalRecord[]>([]);
   const [prescriptions, setPrescriptions] = useState<Prescription[]>([]);
   const [labResults, setLabResults] = useState<LabResult[]>([]);
-  const [activeTab, setActiveTab] = useState('overview');
+  const validTabs = ['overview', 'appointments', 'records', 'prescriptions', 'lab-results', 'billing'];
+  const queryTab = new URLSearchParams(location.search).get('tab') ?? '';
+  const [activeTab, setActiveTab] = useState(validTabs.includes(queryTab) ? queryTab : 'overview');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const patRes = await patientService.getAll();
-        const patients = patRes.data;
-        const myPatient = patients.find((p: any) => p.email === user?.email || p.userId === (user as any)?.id);
+        const patRes = await patientService.getMe();
+        const myPatient = patRes.data;
         if (myPatient) {
           setPatient(myPatient);
           const [apptRes, billRes, recRes, rxRes, labRes] = await Promise.all([

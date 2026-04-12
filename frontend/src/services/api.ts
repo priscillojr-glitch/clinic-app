@@ -31,6 +31,7 @@ export const authService = {
 export const patientService = {
   getAll: (): Promise<AxiosResponse> => api.get('/patients'),
   getAllIncludingInactive: (): Promise<AxiosResponse> => api.get('/patients?includeInactive=true'),
+  getMe: (): Promise<AxiosResponse> => api.get('/patients/me'),
   getById: (id: string): Promise<AxiosResponse> => api.get(`/patients/${id}`),
   create: (data: any): Promise<AxiosResponse> => api.post('/patients', data),
   update: (id: string, data: any): Promise<AxiosResponse> => api.put(`/patients/${id}`, data),

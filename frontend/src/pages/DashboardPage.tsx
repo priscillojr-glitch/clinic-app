@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Users, Calendar, Activity, Banknote, Clock, CheckCircle, AlertTriangle, Stethoscope, X, CalendarRange, UserCheck } from 'lucide-react';
-import { patientService, appointmentService, billingService, inventoryService, authService } from '../services/api';
+import { Users, Calendar, Activity, Banknote, Clock, CheckCircle, AlertTriangle, Stethoscope, X, CalendarRange, UserCheck, Pill, TestTube2, FileText, ArrowRight } from 'lucide-react';
+import { patientService, appointmentService, billingService, inventoryService, authService, prescriptionService, labResultService } from '../services/api';
+import { CURRENCY_SYMBOL } from '../config/locale';
 
 import { LucideIcon } from 'lucide-react';
 
@@ -71,6 +72,9 @@ const DashboardPage: React.FC = () => {
   const [upcomingThisWeek, setUpcomingThisWeek] = useState(0);
   const [loading, setLoading] = useState(true);
   const [selectedAppointment, setSelectedAppointment] = useState<Appointment | null>(null);
+  const [patientPrescriptions, setPatientPrescriptions] = useState<any[]>([]);
+  const [patientInvoices, setPatientInvoices] = useState<any[]>([]);
+  const [patientLabResults, setPatientLabResults] = useState<any[]>([]);
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -162,15 +166,27 @@ const DashboardPage: React.FC = () => {
             }
           }
         } else if (user?.role === 'patient') {
-          const appointments = await appointmentService.getByPatient(user.id);
+          const patRes = await patientService.getMe();
+          const myPatient = patRes.data;
+          if (myPatient) {
+            const [apptRes, billRes, rxRes, labRes] = await Promise.all([
+              appointmentService.getByPatient(myPatient._id),
+              billingService.getByPatient(myPatient._id),
+              prescriptionService.getByPatient(myPatient._id),
+              labResultService.getByPatient(myPatient._id),
+            ]);
+            const sorted = [...apptRes.data].sort(
+              (a: Appointment, b: Appointment) => new Date(b.appointmentDate).getTime() - new Date(a.appointmentDate).getTime()
+            );
+            setRecentAppointments(sorted);
+            setPatientInvoices(billRes.data);
+            setPatientPrescriptions(rxRes.data);
+            setPatientLabResults(labRes.data);
+          }
           try {
             const doctorsRes = await authService.getDoctors();
             setDoctors(doctorsRes.data);
           } catch { }
-          const sorted = [...appointments.data].sort(
-            (a: Appointment, b: Appointment) => new Date(b.appointmentDate).getTime() - new Date(a.appointmentDate).getTime()
-          );
-          setRecentAppointments(sorted.slice(0, 5));
         }
       } catch (error) {
         console.error('Error fetching stats:', error);
@@ -227,8 +243,260 @@ const DashboardPage: React.FC = () => {
         </div>
       )}
 
+      {/* Patient Dashboard */}
+      {user?.role === 'patient' && !loading && (
+        <div className="space-y-6">
+          {/* Hero Banner: Next Appointment + Overdue Alert */}
+          {(() => {
+            const now = new Date();
+            const nextAppt = [...recentAppointments]
+              .filter(a => new Date(a.appointmentDate) >= now && a.status === 'scheduled')
+              .sort((a, b) => new Date(a.appointmentDate).getTime() - new Date(b.appointmentDate).getTime())[0];
+            const hasOverdue = patientInvoices.some((i: any) => i.status === 'overdue');
+            const daysUntil = nextAppt
+              ? Math.ceil((new Date(nextAppt.appointmentDate).getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+              : null;
+            return (
+              <>
+                {nextAppt && (
+                  <div className="bg-blue-50 border border-blue-200 rounded-xl p-5 flex items-start gap-4">
+                    <div className="p-3 bg-blue-600 rounded-lg shrink-0">
+                      <Calendar size={22} className="text-white" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-blue-800 font-semibold text-base">
+                        {daysUntil === 0
+                          ? 'You have an appointment today!'
+                          : daysUntil === 1
+                          ? 'Your next appointment is tomorrow'
+                          : `Your next appointment is in ${daysUntil} days`}
+                      </p>
+                      <p className="text-blue-600 text-sm mt-1">
+                        {new Date(nextAppt.appointmentDate).toLocaleString([], {
+                          weekday: 'long', month: 'long', day: 'numeric',
+                          hour: '2-digit', minute: '2-digit',
+                        })}
+                        {nextAppt.reason ? ` — ${nextAppt.reason}` : ''}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => navigate('/portal?tab=appointments')}
+                      className="text-blue-600 hover:text-blue-800 transition shrink-0">
+                      <ArrowRight size={20} />
+                    </button>
+                  </div>
+                )}
+                {hasOverdue && (
+                  <div className="bg-red-50 border border-red-200 rounded-xl p-5 flex items-start gap-4">
+                    <div className="p-3 bg-red-500 rounded-lg shrink-0">
+                      <AlertTriangle size={22} className="text-white" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="text-red-800 font-semibold text-base">You have an overdue balance</p>
+                      <p className="text-red-600 text-sm mt-1">Please review your billing to avoid service interruptions.</p>
+                    </div>
+                    <button
+                      onClick={() => navigate('/portal?tab=billing')}
+                      className="text-red-600 hover:text-red-800 transition shrink-0">
+                      <ArrowRight size={20} />
+                    </button>
+                  </div>
+                )}
+              </>
+            );
+          })()}
+
+          {/* 4 Summary Stat Cards */}
+          {(() => {
+            const now = new Date();
+            const nextAppt = [...recentAppointments]
+              .filter(a => new Date(a.appointmentDate) >= now && a.status === 'scheduled')
+              .sort((a, b) => new Date(a.appointmentDate).getTime() - new Date(b.appointmentDate).getTime())[0];
+            const activePrescriptions = patientPrescriptions.filter((p: any) => p.status === 'active').length;
+            const pendingLabs = patientLabResults.filter((l: any) => l.status === 'pending' || l.status === 'ordered').length;
+            const outstanding = patientInvoices
+              .filter((i: any) => i.status !== 'paid' && i.status !== 'cancelled')
+              .reduce((sum: number, i: any) => sum + ((i.totalAmount || 0) - (i.amountPaid || 0)), 0);
+            return (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div
+                  onClick={() => navigate('/portal?tab=appointments')}
+                  className="bg-white rounded-xl shadow-md p-5 flex items-center gap-4 cursor-pointer hover:shadow-lg hover:scale-[1.02] transition">
+                  <div className="p-3 rounded-lg bg-blue-600 shrink-0">
+                    <Calendar size={22} className="text-white" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-gray-500 text-xs">Next Appointment</p>
+                    <p className="text-sm font-bold text-gray-800 truncate">
+                      {nextAppt
+                        ? new Date(nextAppt.appointmentDate).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })
+                        : 'None scheduled'}
+                    </p>
+                  </div>
+                </div>
+                <div
+                  onClick={() => navigate('/portal?tab=prescriptions')}
+                  className="bg-white rounded-xl shadow-md p-5 flex items-center gap-4 cursor-pointer hover:shadow-lg hover:scale-[1.02] transition">
+                  <div className="p-3 rounded-lg bg-green-600 shrink-0">
+                    <Pill size={22} className="text-white" />
+                  </div>
+                  <div>
+                    <p className="text-gray-500 text-xs">Active Prescriptions</p>
+                    <p className="text-2xl font-bold text-gray-800">{activePrescriptions}</p>
+                  </div>
+                </div>
+                <div
+                  onClick={() => navigate('/portal?tab=lab-results')}
+                  className="bg-white rounded-xl shadow-md p-5 flex items-center gap-4 cursor-pointer hover:shadow-lg hover:scale-[1.02] transition">
+                  <div className="p-3 rounded-lg bg-purple-600 shrink-0">
+                    <TestTube2 size={22} className="text-white" />
+                  </div>
+                  <div>
+                    <p className="text-gray-500 text-xs">Pending Lab Results</p>
+                    <p className="text-2xl font-bold text-gray-800">{pendingLabs}</p>
+                  </div>
+                </div>
+                <div
+                  onClick={() => navigate('/portal?tab=billing')}
+                  className="bg-white rounded-xl shadow-md p-5 flex items-center gap-4 cursor-pointer hover:shadow-lg hover:scale-[1.02] transition">
+                  <div className="p-3 rounded-lg bg-amber-500 shrink-0">
+                    <Banknote size={22} className="text-white" />
+                  </div>
+                  <div>
+                    <p className="text-gray-500 text-xs">Outstanding Balance</p>
+                    <p className="text-xl font-bold text-gray-800">{CURRENCY_SYMBOL}{outstanding.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Two-column: Upcoming Appointments + Recent Prescriptions */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Upcoming Appointments */}
+            <div className="bg-white rounded-xl shadow-md">
+              <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Calendar size={18} className="text-blue-600" />
+                  <h2 className="font-semibold text-gray-800">Upcoming Appointments</h2>
+                </div>
+                <button onClick={() => navigate('/portal?tab=appointments')} className="text-xs text-blue-600 hover:underline flex items-center gap-1">
+                  View All <ArrowRight size={12} />
+                </button>
+              </div>
+              <div className="p-4 space-y-3">
+                {(() => {
+                  const now = new Date();
+                  const upcoming = [...recentAppointments]
+                    .filter(a => new Date(a.appointmentDate) >= now && a.status === 'scheduled')
+                    .sort((a, b) => new Date(a.appointmentDate).getTime() - new Date(b.appointmentDate).getTime())
+                    .slice(0, 3);
+                  if (upcoming.length === 0) return (
+                    <p className="text-gray-400 text-sm text-center py-6">No upcoming appointments.</p>
+                  );
+                  return upcoming.map(a => (
+                    <div key={a._id} className="flex items-start justify-between p-3 bg-blue-50 rounded-lg">
+                      <div>
+                        <p className="text-sm font-medium text-gray-800">
+                          {new Date(a.appointmentDate).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
+                          {' · '}
+                          {new Date(a.appointmentDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </p>
+                        <p className="text-xs text-gray-500 mt-0.5">{a.reason || 'No reason specified'}</p>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-700 shrink-0 ml-2">
+                        {a.status}
+                      </span>
+                    </div>
+                  ));
+                })()}
+              </div>
+            </div>
+
+            {/* Recent Prescriptions */}
+            <div className="bg-white rounded-xl shadow-md">
+              <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Pill size={18} className="text-green-600" />
+                  <h2 className="font-semibold text-gray-800">Recent Prescriptions</h2>
+                </div>
+                <button onClick={() => navigate('/portal?tab=prescriptions')} className="text-xs text-blue-600 hover:underline flex items-center gap-1">
+                  View All <ArrowRight size={12} />
+                </button>
+              </div>
+              <div className="p-4 space-y-3">
+                {patientPrescriptions.length === 0 ? (
+                  <p className="text-gray-400 text-sm text-center py-6">No prescriptions found.</p>
+                ) : [...patientPrescriptions]
+                    .sort((a: any, b: any) => new Date(b.prescribedDate).getTime() - new Date(a.prescribedDate).getTime())
+                    .slice(0, 3)
+                    .map((rx: any) => (
+                  <div key={rx._id} className="flex items-start justify-between p-3 bg-green-50 rounded-lg">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-gray-800 truncate">
+                        {rx.medications?.[0]?.name || rx.prescriptionId}
+                        {rx.medications?.length > 1 ? ` +${rx.medications.length - 1} more` : ''}
+                      </p>
+                      <p className="text-xs text-gray-500 mt-0.5">
+                        {rx.medications?.[0] ? `${rx.medications[0].dosage} · ${rx.medications[0].frequency}` : ''}
+                      </p>
+                      <p className="text-xs text-gray-400">{new Date(rx.prescribedDate).toLocaleDateString()}</p>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium shrink-0 ml-2 ${
+                      rx.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
+                    }`}>
+                      {rx.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Actions */}
+          <div className="bg-white rounded-xl shadow-md p-5">
+            <h2 className="font-semibold text-gray-800 mb-4">Quick Actions</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <button
+                onClick={() => navigate('/portal?tab=records')}
+                className="flex items-center gap-3 p-4 rounded-lg border border-gray-200 hover:border-blue-400 hover:bg-blue-50 transition text-left">
+                <div className="p-2 bg-blue-100 rounded-lg">
+                  <FileText size={18} className="text-blue-600" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-gray-800">My Medical Records</p>
+                  <p className="text-xs text-gray-500">View visit history & diagnoses</p>
+                </div>
+              </button>
+              <button
+                onClick={() => navigate('/portal?tab=lab-results')}
+                className="flex items-center gap-3 p-4 rounded-lg border border-gray-200 hover:border-purple-400 hover:bg-purple-50 transition text-left">
+                <div className="p-2 bg-purple-100 rounded-lg">
+                  <TestTube2 size={18} className="text-purple-600" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-gray-800">Lab Results</p>
+                  <p className="text-xs text-gray-500">View test results & history</p>
+                </div>
+              </button>
+              <button
+                onClick={() => navigate('/portal?tab=billing')}
+                className="flex items-center gap-3 p-4 rounded-lg border border-gray-200 hover:border-amber-400 hover:bg-amber-50 transition text-left">
+                <div className="p-2 bg-amber-100 rounded-lg">
+                  <Banknote size={18} className="text-amber-600" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-gray-800">Billing & Invoices</p>
+                  <p className="text-xs text-gray-500">View invoices & payment history</p>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Recent Activity */}
-      {recentAppointments.length > 0 && (
+      {recentAppointments.length > 0 && user?.role !== 'patient' && (
         <div className="bg-white rounded-lg shadow-md">
           <div className="px-6 py-4 border-b border-gray-200 flex items-center gap-2">
             <Activity size={20} className="text-blue-600" />

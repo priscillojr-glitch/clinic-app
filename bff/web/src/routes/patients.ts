@@ -17,6 +17,13 @@ router.get('/', async (req: Request, res: Response) => {
   res.status(result.status!).json({ message: result.error });
 });
 
+router.get('/me', async (req: Request, res: Response) => {
+  const token = req.headers.authorization?.split(' ')[1];
+  const result = await apiCall('GET', `${PATIENT_SERVICE}/api/patients/me`, null, token);
+  if (result.success) return res.json(result.data);
+  res.status(result.status!).json({ message: result.error });
+});
+
 router.get('/:id', async (req: Request, res: Response) => {
   const token = req.headers.authorization?.split(' ')[1];
   const result = await apiCall('GET', `${PATIENT_SERVICE}/api/patients/${req.params.id}`, null, token);

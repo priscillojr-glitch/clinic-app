@@ -15,6 +15,22 @@ router.get('/', auth, authorize('admin', 'doctor', 'nurse', 'receptionist'), asy
   }
 });
 
+// Get current patient's own record (patient self-service)
+router.get('/me', auth, async (req, res) => {
+  try {
+    const patient = await Patient.findOne({
+      $or: [
+        { userId: req.user.id },
+        { email: req.user.email },
+      ],
+    });
+    if (!patient) return res.status(404).json({ message: 'Patient record not found' });
+    res.json(patient);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
 // Get patient by ID
 router.get('/:id', auth, async (req, res) => {
   try {
