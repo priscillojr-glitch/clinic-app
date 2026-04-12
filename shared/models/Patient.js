@@ -64,6 +64,10 @@ const patientSchema = new mongoose.Schema(
     height: Number,
     weight: Number,
     notes: String,
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
   },
   { timestamps: true }
 );

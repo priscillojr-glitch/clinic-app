@@ -7,7 +7,8 @@ const router = express.Router();
 // Get all patients
 router.get('/', auth, authorize('admin', 'doctor', 'nurse', 'receptionist'), async (req, res) => {
   try {
-    const patients = await Patient.find();
+    const filter = req.query.includeInactive === 'true' ? {} : { isActive: { $ne: false } };
+    const patients = await Patient.find(filter);
     res.json(patients);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -57,9 +58,9 @@ router.put('/:id', auth, authorize('admin', 'receptionist', 'patient'), async (r
 // Delete patient
 router.delete('/:id', auth, authorize('admin'), async (req, res) => {
   try {
-    const patient = await Patient.findByIdAndDelete(req.params.id);
+    const patient = await Patient.findByIdAndUpdate(req.params.id, { isActive: false }, { new: true });
     if (!patient) return res.status(404).json({ message: 'Patient not found' });
-    res.json({ message: 'Patient deleted successfully' });
+    res.json({ message: 'Patient deactivated successfully' });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { patientService } from '../services/api';
-import { Plus, Trash2, Edit, AlertCircle, Search, X, Eye, User, Phone, Mail, MapPin, Heart, Shield, AlertTriangle, FileText } from 'lucide-react';
+import { patientService, authService } from '../services/api';
+import { Plus, Trash2, Edit, AlertCircle, Search, X, Eye, User, Phone, Mail, MapPin, Heart, Shield, AlertTriangle, FileText, ArrowUpDown, ArrowUp, ArrowDown, KeyRound, UserX, UserCheck } from 'lucide-react';
 import { PHONE_PLACEHOLDER } from '../config/locale';
+import Pagination from '../components/Pagination';
 
 interface EmergencyContact {
   name: string;
@@ -34,6 +35,7 @@ interface PatientFormData {
 
 interface Patient {
   _id: string;
+  userId?: string;
   patientId: string;
   firstName: string;
   lastName: string;
@@ -53,6 +55,7 @@ interface Patient {
   insurancePolicyNumber?: string;
   emergencyContact?: EmergencyContact;
   notes?: string;
+  isActive?: boolean;
 }
 
 const emptyForm: PatientFormData = {
@@ -87,17 +90,28 @@ const PatientsPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [genderFilter, setGenderFilter] = useState('');
   const [bloodTypeFilter, setBloodTypeFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [sortField, setSortField] = useState<string>('patientId');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  useEffect(() => { setCurrentPage(1); }, [searchTerm, genderFilter, bloodTypeFilter, statusFilter]);
   const [formData, setFormData] = useState<PatientFormData>(emptyForm);
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
+  const [success, setSuccess] = useState('');
+  const [resetTarget, setResetTarget] = useState<Patient | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [authUserByEmail, setAuthUserByEmail] = useState<Record<string, { _id: string; isActive: boolean }>>({});
 
   useEffect(() => {
     fetchPatients();
+    fetchAuthUsers();
   }, []);
 
   const fetchPatients = async () => {
     try {
       setLoading(true);
-      const response = await patientService.getAll();
+      const response = await patientService.getAllIncludingInactive();
       setPatients(response.data);
     } catch {
       setError('Failed to load patients');
@@ -106,14 +120,73 @@ const PatientsPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (window.confirm('Are you sure you want to delete this patient?')) {
-      try {
-        await patientService.delete(id);
-        setPatients(patients.filter((p) => p._id !== id));
-      } catch {
-        setError('Failed to delete patient');
+  const fetchAuthUsers = async () => {
+    try {
+      const response = await authService.getUsers('patient');
+      const map: Record<string, { _id: string; isActive: boolean }> = {};
+      response.data.forEach((u: any) => {
+        if (u.email) {
+          map[u.email.toLowerCase()] = { _id: u._id, isActive: u.isActive };
+        }
+      });
+      setAuthUserByEmail(map);
+    } catch {
+      // Non-critical — buttons will just not show status
+    }
+  };
+
+  const handleResetPassword = async () => {
+    if (!resetTarget?.email || newPassword.length < 6) return;
+    try {
+      await authService.resetPasswordByEmail({
+        email: resetTarget.email,
+        password: newPassword,
+        firstName: resetTarget.firstName,
+        lastName: resetTarget.lastName,
+        phone: resetTarget.phone || '',
+      });
+      setSuccess(`Password reset for ${resetTarget.firstName} ${resetTarget.lastName}`);
+      setResetTarget(null);
+      setNewPassword('');
+      setError('');
+      fetchAuthUsers();
+      setTimeout(() => setSuccess(''), 3000);
+    } catch (err: any) {
+      setError(err.response?.data?.message || 'Failed to reset password');
+    }
+  };
+
+  const togglePatientAccess = async (patient: Patient) => {
+    if (!patient.email) return;
+    const authUser = authUserByEmail[patient.email.toLowerCase()];
+    if (!authUser) return;
+    const action = authUser.isActive ? 'deactivate' : 'reactivate';
+    if (!window.confirm(`Are you sure you want to ${action} login access for ${patient.firstName} ${patient.lastName}?`)) return;
+    try {
+      await authService.updateUser(authUser._id, { isActive: !authUser.isActive });
+      setSuccess(`Patient access ${action}d successfully`);
+      fetchAuthUsers();
+      setTimeout(() => setSuccess(''), 3000);
+    } catch {
+      setError(`Failed to ${action} patient access`);
+    }
+  };
+
+  const handleTogglePatientRecord = async (patient: Patient) => {
+    const isCurrentlyActive = patient.isActive !== false;
+    const action = isCurrentlyActive ? 'deactivate' : 'reactivate';
+    if (!window.confirm(`Are you sure you want to ${action} this patient record?${isCurrentlyActive ? ' It will be hidden from dropdowns in other pages.' : ''}`)) return;
+    try {
+      if (isCurrentlyActive) {
+        await patientService.delete(patient._id);
+      } else {
+        await patientService.update(patient._id, { isActive: true });
       }
+      setSuccess(`Patient record ${action}d successfully`);
+      fetchPatients();
+      setTimeout(() => setSuccess(''), 3000);
+    } catch {
+      setError(`Failed to ${action} patient record`);
     }
   };
 
@@ -168,6 +241,20 @@ const PatientsPage: React.FC = () => {
     }
   };
 
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const SortIcon: React.FC<{ field: string }> = ({ field }) => {
+    if (sortField !== field) return <ArrowUpDown size={14} className="opacity-30" />;
+    return sortDirection === 'asc' ? <ArrowUp size={14} /> : <ArrowDown size={14} />;
+  };
+
   const filteredPatients = patients.filter((p) => {
     const term = searchTerm.toLowerCase();
     const matchesSearch =
@@ -178,7 +265,13 @@ const PatientsPage: React.FC = () => {
       (p.phone || '').includes(term);
     const matchesGender = !genderFilter || p.gender === genderFilter;
     const matchesBlood = !bloodTypeFilter || p.bloodType === bloodTypeFilter;
-    return matchesSearch && matchesGender && matchesBlood;
+    const matchesStatus = !statusFilter || (statusFilter === 'active' ? p.isActive !== false : p.isActive === false);
+    return matchesSearch && matchesGender && matchesBlood && matchesStatus;
+  }).sort((a, b) => {
+    const dir = sortDirection === 'asc' ? 1 : -1;
+    const valA = sortField === 'name' ? `${a.firstName} ${a.lastName}` : (a as any)[sortField] || '';
+    const valB = sortField === 'name' ? `${b.firstName} ${b.lastName}` : (b as any)[sortField] || '';
+    return String(valA).localeCompare(String(valB)) * dir;
   });
 
   return (
@@ -210,8 +303,14 @@ const PatientsPage: React.FC = () => {
               <option key={bt} value={bt}>{bt}</option>
             ))}
           </select>
-          {(genderFilter || bloodTypeFilter) && (
-            <button onClick={() => { setGenderFilter(''); setBloodTypeFilter(''); }}
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}
+            className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+            <option value="">All Statuses</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+          {(genderFilter || bloodTypeFilter || statusFilter) && (
+            <button onClick={() => { setGenderFilter(''); setBloodTypeFilter(''); setStatusFilter(''); }}
               className="text-sm text-gray-500 hover:text-gray-700 flex items-center gap-1">
               <X size={14} /> Clear filters
             </button>
@@ -235,6 +334,12 @@ const PatientsPage: React.FC = () => {
         </div>
       )}
 
+      {success && (
+        <div className="mb-6 bg-green-50 border border-green-200 rounded-lg p-4">
+          <p className="text-green-700">{success}</p>
+        </div>
+      )}
+
       {loading ? (
         <div className="flex items-center justify-center h-64">
           <div className="text-gray-500">Loading patients...</div>
@@ -248,17 +353,17 @@ const PatientsPage: React.FC = () => {
           <table className="w-full">
             <thead className="bg-gray-50">
               <tr className="border-b border-gray-200">
-                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Patient ID</th>
-                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Name</th>
-                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Email</th>
-                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Phone</th>
-                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Gender</th>
-                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Blood Type</th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('patientId')}><span className="inline-flex items-center gap-1">Patient ID <SortIcon field="patientId" /></span></th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('name')}><span className="inline-flex items-center gap-1">Name <SortIcon field="name" /></span></th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('email')}><span className="inline-flex items-center gap-1">Email <SortIcon field="email" /></span></th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('phone')}><span className="inline-flex items-center gap-1">Phone <SortIcon field="phone" /></span></th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('gender')}><span className="inline-flex items-center gap-1">Gender <SortIcon field="gender" /></span></th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('bloodType')}><span className="inline-flex items-center gap-1">Blood Type <SortIcon field="bloodType" /></span></th>
                 <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {filteredPatients.map((patient) => (
+              {filteredPatients.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage).map((patient) => (
                 <tr key={patient._id} className="border-b border-gray-100 hover:bg-gray-50 cursor-pointer"
                   onClick={() => setViewingPatient(patient)}>
                   <td className="px-6 py-4 text-sm text-gray-700 font-mono">{patient.patientId}</td>
@@ -275,10 +380,26 @@ const PatientsPage: React.FC = () => {
                         className="bg-blue-100 text-blue-700 hover:bg-blue-200 px-2 py-1 rounded text-xs inline-flex items-center gap-1">
                         <Edit size={14} /> Edit
                       </button>
+                      {patient.email && (user?.role === 'admin' || user?.role === 'receptionist') && (
+                        <button onClick={() => { setResetTarget(patient); setNewPassword(''); setError(''); }}
+                          className="bg-amber-100 text-amber-700 hover:bg-amber-200 px-2 py-1 rounded text-xs inline-flex items-center gap-1">
+                          <KeyRound size={14} /> Reset Pwd
+                        </button>
+                      )}
+                      {patient.email && user?.role === 'admin' && authUserByEmail[patient.email.toLowerCase()] && (
+                        <button onClick={() => togglePatientAccess(patient)}
+                          className={`px-2 py-1 rounded text-xs inline-flex items-center gap-1 ${
+                            authUserByEmail[patient.email.toLowerCase()].isActive ? 'bg-red-100 text-red-700 hover:bg-red-200' : 'bg-green-100 text-green-700 hover:bg-green-200'
+                          }`}>
+                          {authUserByEmail[patient.email.toLowerCase()].isActive ? <><UserX size={14} /> Deactivate</> : <><UserCheck size={14} /> Activate</>}
+                        </button>
+                      )}
                       {user?.role === 'admin' && (
-                        <button onClick={() => handleDelete(patient._id)}
-                          className="bg-red-100 text-red-700 hover:bg-red-200 px-2 py-1 rounded text-xs inline-flex items-center gap-1">
-                          <Trash2 size={14} /> Delete
+                        <button onClick={() => handleTogglePatientRecord(patient)}
+                          className={`px-2 py-1 rounded text-xs inline-flex items-center gap-1 ${
+                            patient.isActive !== false ? 'bg-red-100 text-red-700 hover:bg-red-200' : 'bg-green-100 text-green-700 hover:bg-green-200'
+                          }`}>
+                          {patient.isActive !== false ? <><Trash2 size={14} /> Remove</> : <><UserCheck size={14} /> Restore</>}
                         </button>
                       )}
                     </div>
@@ -287,6 +408,13 @@ const PatientsPage: React.FC = () => {
               ))}
             </tbody>
           </table>
+          <Pagination
+            currentPage={currentPage}
+            totalItems={filteredPatients.length}
+            rowsPerPage={rowsPerPage}
+            onPageChange={setCurrentPage}
+            onRowsPerPageChange={(val) => { setRowsPerPage(val); setCurrentPage(1); }}
+          />
         </div>
       )}
 
@@ -429,6 +557,20 @@ const PatientsPage: React.FC = () => {
                 <button onClick={() => { const p = viewingPatient; setViewingPatient(null); handleEdit(p); }}
                   className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition text-sm inline-flex items-center gap-1">
                   <Edit size={14} /> Edit
+                </button>
+              )}
+              {viewingPatient.email && (user?.role === 'admin' || user?.role === 'receptionist') && (
+                <button onClick={() => { setResetTarget(viewingPatient); setNewPassword(''); setError(''); setViewingPatient(null); }}
+                  className="bg-amber-600 text-white px-4 py-2 rounded-lg hover:bg-amber-700 transition text-sm inline-flex items-center gap-1">
+                  <KeyRound size={14} /> Reset Pwd
+                </button>
+              )}
+              {viewingPatient.email && user?.role === 'admin' && authUserByEmail[viewingPatient.email.toLowerCase()] && (
+                <button onClick={() => { togglePatientAccess(viewingPatient); setViewingPatient(null); }}
+                  className={`px-4 py-2 rounded-lg transition text-sm inline-flex items-center gap-1 text-white ${
+                    authUserByEmail[viewingPatient.email.toLowerCase()].isActive ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'
+                  }`}>
+                  {authUserByEmail[viewingPatient.email.toLowerCase()].isActive ? <><UserX size={14} /> Deactivate</> : <><UserCheck size={14} /> Activate</>}
                 </button>
               )}
               <button onClick={() => setViewingPatient(null)}
@@ -655,6 +797,42 @@ const PatientsPage: React.FC = () => {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Reset Password Modal */}
+      {resetTarget && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 px-4">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
+            <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+              <h2 className="text-lg font-semibold text-gray-800">Reset Patient Password</h2>
+              <button onClick={() => setResetTarget(null)} className="text-gray-500 hover:text-gray-700">
+                <X size={20} />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              <p className="text-sm text-gray-600">
+                Set a new password for <span className="font-semibold">{resetTarget.firstName} {resetTarget.lastName}</span> ({resetTarget.email})
+              </p>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">New Password *</label>
+                <input type="password" value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                  minLength={6} placeholder="Min 6 characters" autoFocus />
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button onClick={handleResetPassword} disabled={newPassword.length < 6}
+                  className="flex-1 bg-amber-600 text-white py-2 rounded-lg hover:bg-amber-700 transition font-medium disabled:opacity-50 disabled:cursor-not-allowed">
+                  Reset Password
+                </button>
+                <button onClick={() => setResetTarget(null)}
+                  className="flex-1 bg-gray-300 text-gray-800 py-2 rounded-lg hover:bg-gray-400 transition font-medium">
+                  Cancel
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

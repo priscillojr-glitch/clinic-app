@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { appointmentService, patientService, authService } from '../services/api';
-import { Plus, Trash2, Edit, AlertCircle, Search, X, CalendarDays, List, CheckCircle, PlayCircle, XCircle, UserCheck, Eye, Clock, User, Stethoscope, FileText } from 'lucide-react';
+import { Plus, Edit, AlertCircle, Search, X, CalendarDays, List, CheckCircle, PlayCircle, XCircle, UserCheck, Eye, Clock, User, Stethoscope, FileText, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import Pagination from '../components/Pagination';
 
 interface Patient {
   _id: string;
@@ -59,6 +60,11 @@ const AppointmentsPage: React.FC = () => {
     return '';
   });
   const [viewingAppointment, setViewingAppointment] = useState<Appointment | null>(null);
+  const [sortField, setSortField] = useState<string>('appointmentDate');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  useEffect(() => { setCurrentPage(1); }, [searchTerm, dateFilter]);
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
   const [calendarDate, setCalendarDate] = useState(new Date());
   const [formData, setFormData] = useState<AppointmentFormData>({
@@ -114,17 +120,6 @@ const AppointmentsPage: React.FC = () => {
       setError('Failed to load appointments');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleDelete = async (id: string) => {
-    if (window.confirm('Are you sure you want to cancel this appointment?')) {
-      try {
-        await appointmentService.delete(id);
-        setAppointments(appointments.filter((a) => a._id !== id));
-      } catch {
-        setError('Failed to cancel appointment');
-      }
     }
   };
 
@@ -209,7 +204,30 @@ const AppointmentsPage: React.FC = () => {
       getPatientName(a).toLowerCase().includes(term) ||
       getDoctorName(a).toLowerCase().includes(term)
     );
+  }).sort((a, b) => {
+    const dir = sortDirection === 'asc' ? 1 : -1;
+    if (sortField === 'appointmentDate') return (new Date(a.appointmentDate).getTime() - new Date(b.appointmentDate).getTime()) * dir;
+    if (sortField === 'duration') return ((a.duration || 0) - (b.duration || 0)) * dir;
+    if (sortField === 'patient') return getPatientName(a).localeCompare(getPatientName(b)) * dir;
+    if (sortField === 'doctor') return getDoctorName(a).localeCompare(getDoctorName(b)) * dir;
+    const valA = (a as any)[sortField] || '';
+    const valB = (b as any)[sortField] || '';
+    return String(valA).localeCompare(String(valB)) * dir;
   });
+
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const SortIcon: React.FC<{ field: string }> = ({ field }) => {
+    if (sortField !== field) return <ArrowUpDown size={14} className="opacity-30" />;
+    return sortDirection === 'asc' ? <ArrowUp size={14} /> : <ArrowDown size={14} />;
+  };
 
   const getStatusBadge = (status: string): string => {
     const styles: Record<string, string> = {
@@ -387,18 +405,18 @@ const AppointmentsPage: React.FC = () => {
           <table className="w-full">
             <thead className="bg-gray-50">
               <tr className="border-b border-gray-200">
-                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">ID</th>
-                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Patient</th>
-                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Doctor</th>
-                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Date & Time</th>
-                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Duration</th>
-                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Reason</th>
-                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Status</th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('appointmentId')}><span className="inline-flex items-center gap-1">ID <SortIcon field="appointmentId" /></span></th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('patient')}><span className="inline-flex items-center gap-1">Patient <SortIcon field="patient" /></span></th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('doctor')}><span className="inline-flex items-center gap-1">Doctor <SortIcon field="doctor" /></span></th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('appointmentDate')}><span className="inline-flex items-center gap-1">Date & Time <SortIcon field="appointmentDate" /></span></th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('duration')}><span className="inline-flex items-center gap-1">Duration <SortIcon field="duration" /></span></th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('reason')}><span className="inline-flex items-center gap-1">Reason <SortIcon field="reason" /></span></th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('status')}><span className="inline-flex items-center gap-1">Status <SortIcon field="status" /></span></th>
                 <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {filteredAppointments.map((appointment) => (
+              {filteredAppointments.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage).map((appointment) => (
                 <tr key={appointment._id} className="border-b border-gray-100 hover:bg-gray-50 cursor-pointer"
                   onClick={() => setViewingAppointment(appointment)}>
                   <td className="px-6 py-4 text-sm text-gray-700 font-mono">{appointment.appointmentId}</td>
@@ -432,18 +450,19 @@ const AppointmentsPage: React.FC = () => {
                         </button>
                       </>
                     )}
-                    {(user?.role === 'admin' || user?.role === 'receptionist') && (
-                      <button onClick={() => handleDelete(appointment._id)}
-                        className="bg-red-100 text-red-700 hover:bg-red-200 px-2 py-1 rounded text-xs inline-flex items-center gap-1" title="Delete">
-                        <Trash2 size={14} /> Delete
-                      </button>
-                    )}
                     </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+          <Pagination
+            currentPage={currentPage}
+            totalItems={filteredAppointments.length}
+            rowsPerPage={rowsPerPage}
+            onPageChange={setCurrentPage}
+            onRowsPerPageChange={(val) => { setRowsPerPage(val); setCurrentPage(1); }}
+          />
         </div>
       )}
 

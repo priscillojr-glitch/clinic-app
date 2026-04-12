@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { billingService, patientService } from '../services/api';
-import { Plus, AlertCircle, Banknote, Search, Trash2, X, Printer, Eye, FileText, User, CalendarDays, Clock } from 'lucide-react';
+import { Plus, AlertCircle, Banknote, Search, Trash2, X, Printer, Eye, User, CalendarDays, Clock, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { CURRENCY_SYMBOL, formatCurrency } from '../config/locale';
+import Pagination from '../components/Pagination';
 
 interface ServiceLine {
   serviceDescription: string;
@@ -55,6 +56,11 @@ const BillingPage: React.FC = () => {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [sortField, setSortField] = useState<string>('invoiceNumber');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  useEffect(() => { setCurrentPage(1); }, [searchTerm]);
   const [viewingInvoice, setViewingInvoice] = useState<Invoice | null>(null);
   const [formData, setFormData] = useState<BillingFormData>({
     patientId: '',
@@ -180,7 +186,30 @@ const BillingPage: React.FC = () => {
       (inv.status || '').toLowerCase().includes(term) ||
       getPatientName(inv).toLowerCase().includes(term)
     );
+  }).sort((a, b) => {
+    const dir = sortDirection === 'asc' ? 1 : -1;
+    if (sortField === 'patient') return getPatientName(a).localeCompare(getPatientName(b)) * dir;
+    if (sortField === 'totalAmount' || sortField === 'amountPaid') return ((a as any)[sortField] || 0) - ((b as any)[sortField] || 0) * dir;
+    if (sortField === 'balance') return (((a.totalAmount || 0) - (a.amountPaid || 0)) - ((b.totalAmount || 0) - (b.amountPaid || 0))) * dir;
+    if (sortField === 'dueDate') return (new Date(a.dueDate || 0).getTime() - new Date(b.dueDate || 0).getTime()) * dir;
+    const valA = (a as any)[sortField] || '';
+    const valB = (b as any)[sortField] || '';
+    return String(valA).localeCompare(String(valB)) * dir;
   });
+
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const SortIcon: React.FC<{ field: string }> = ({ field }) => {
+    if (sortField !== field) return <ArrowUpDown size={14} className="opacity-30" />;
+    return sortDirection === 'asc' ? <ArrowUp size={14} /> : <ArrowDown size={14} />;
+  };
 
   const printInvoice = (invoice: Invoice) => {
     const patientName = getPatientName(invoice);
@@ -278,18 +307,18 @@ const BillingPage: React.FC = () => {
           <table className="w-full">
             <thead className="bg-gray-50">
               <tr className="border-b border-gray-200">
-                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Invoice #</th>
-                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Patient</th>
-                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Total</th>
-                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Paid</th>
-                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Balance</th>
-                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Due Date</th>
-                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Status</th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('invoiceNumber')}><span className="inline-flex items-center gap-1">Invoice # <SortIcon field="invoiceNumber" /></span></th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('patient')}><span className="inline-flex items-center gap-1">Patient <SortIcon field="patient" /></span></th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('totalAmount')}><span className="inline-flex items-center gap-1">Total <SortIcon field="totalAmount" /></span></th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('amountPaid')}><span className="inline-flex items-center gap-1">Paid <SortIcon field="amountPaid" /></span></th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('balance')}><span className="inline-flex items-center gap-1">Balance <SortIcon field="balance" /></span></th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('dueDate')}><span className="inline-flex items-center gap-1">Due Date <SortIcon field="dueDate" /></span></th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('status')}><span className="inline-flex items-center gap-1">Status <SortIcon field="status" /></span></th>
                 <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {filteredInvoices.map((invoice) => (
+              {filteredInvoices.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage).map((invoice) => (
                 <tr key={invoice._id} className="border-b border-gray-100 hover:bg-gray-50 cursor-pointer"
                   onClick={() => setViewingInvoice(invoice)}>
                   <td className="px-6 py-4 text-sm text-gray-700 font-mono">{invoice.invoiceNumber}</td>
@@ -325,6 +354,13 @@ const BillingPage: React.FC = () => {
               ))}
             </tbody>
           </table>
+          <Pagination
+            currentPage={currentPage}
+            totalItems={filteredInvoices.length}
+            rowsPerPage={rowsPerPage}
+            onPageChange={setCurrentPage}
+            onRowsPerPageChange={(val) => { setRowsPerPage(val); setCurrentPage(1); }}
+          />
         </div>
       )}
 

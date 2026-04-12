@@ -7,7 +7,8 @@ const AUTH_SERVICE = process.env.AUTH_SERVICE_URL;
 
 router.get('/', async (req: Request, res: Response) => {
   const token = req.headers.authorization?.split(' ')[1];
-  const result = await apiCall('GET', `${PATIENT_SERVICE}/api/patients`, null, token);
+  const qs = req.query.includeInactive === 'true' ? '?includeInactive=true' : '';
+  const result = await apiCall('GET', `${PATIENT_SERVICE}/api/patients${qs}`, null, token);
 
   if (result.success) {
     return res.json(result.data);

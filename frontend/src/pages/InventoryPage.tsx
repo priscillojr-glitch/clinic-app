@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { inventoryService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { Package, Plus, Search, X, AlertTriangle, RefreshCw, Edit2 } from 'lucide-react';
+import { Package, Plus, Search, X, AlertTriangle, RefreshCw, Edit2, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import { CURRENCY_SYMBOL } from '../config/locale';
+import Pagination from '../components/Pagination';
 
 interface InventoryItem {
   _id: string; itemId: string; name: string; category: string; description: string;
@@ -15,7 +16,12 @@ const InventoryPage: React.FC = () => {
   const { user } = useAuth();
   const [items, setItems] = useState<InventoryItem[]>([]);
   const [search, setSearch] = useState('');
+  const [sortField, setSortField] = useState<string>('name');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [categoryFilter, setCategoryFilter] = useState('');
+  useEffect(() => { setCurrentPage(1); }, [search, categoryFilter]);
   const [showModal, setShowModal] = useState(false);
   const [showRestockModal, setShowRestockModal] = useState(false);
   const [restockItem, setRestockItem] = useState<InventoryItem | null>(null);
@@ -62,11 +68,32 @@ const InventoryPage: React.FC = () => {
     equipment: 'bg-purple-100 text-purple-800', consumable: 'bg-orange-100 text-orange-800',
   };
 
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const SortIcon: React.FC<{ field: string }> = ({ field }) => {
+    if (sortField !== field) return <ArrowUpDown size={14} className="opacity-30" />;
+    return sortDirection === 'asc' ? <ArrowUp size={14} /> : <ArrowDown size={14} />;
+  };
+
   const filtered = items.filter(item => {
     const s = search.toLowerCase();
     const matchSearch = item.name?.toLowerCase().includes(s) || item.itemId?.toLowerCase().includes(s) || item.sku?.toLowerCase().includes(s);
     const matchCategory = !categoryFilter || item.category === categoryFilter;
     return matchSearch && matchCategory;
+  }).sort((a, b) => {
+    const dir = sortDirection === 'asc' ? 1 : -1;
+    if (sortField === 'quantity' || sortField === 'minStockLevel' || sortField === 'unitPrice') return (((a as any)[sortField] || 0) - ((b as any)[sortField] || 0)) * dir;
+    if (sortField === 'expiryDate') return (new Date(a.expiryDate || 0).getTime() - new Date(b.expiryDate || 0).getTime()) * dir;
+    const valA = (a as any)[sortField] || '';
+    const valB = (b as any)[sortField] || '';
+    return String(valA).localeCompare(String(valB)) * dir;
   });
 
   const lowStockItems = items.filter(i => i.quantity <= i.minStockLevel);
@@ -110,18 +137,18 @@ const InventoryPage: React.FC = () => {
       <div className="bg-white rounded-lg shadow overflow-x-auto">
         <table className="w-full">
           <thead className="bg-gray-50"><tr>
-            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Item</th>
-            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Category</th>
-            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">SKU</th>
-            <th className="px-4 py-3 text-right text-sm font-medium text-gray-600">Qty</th>
-            <th className="px-4 py-3 text-right text-sm font-medium text-gray-600">Min</th>
-            <th className="px-4 py-3 text-right text-sm font-medium text-gray-600">Price</th>
-            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Supplier</th>
-            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Expiry</th>
+            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 cursor-pointer select-none" onClick={() => handleSort('name')}><span className="inline-flex items-center gap-1">Item <SortIcon field="name" /></span></th>
+            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 cursor-pointer select-none" onClick={() => handleSort('category')}><span className="inline-flex items-center gap-1">Category <SortIcon field="category" /></span></th>
+            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 cursor-pointer select-none" onClick={() => handleSort('sku')}><span className="inline-flex items-center gap-1">SKU <SortIcon field="sku" /></span></th>
+            <th className="px-4 py-3 text-right text-sm font-medium text-gray-600 cursor-pointer select-none" onClick={() => handleSort('quantity')}><span className="inline-flex items-center gap-1 justify-end">Qty <SortIcon field="quantity" /></span></th>
+            <th className="px-4 py-3 text-right text-sm font-medium text-gray-600 cursor-pointer select-none" onClick={() => handleSort('minStockLevel')}><span className="inline-flex items-center gap-1 justify-end">Min <SortIcon field="minStockLevel" /></span></th>
+            <th className="px-4 py-3 text-right text-sm font-medium text-gray-600 cursor-pointer select-none" onClick={() => handleSort('unitPrice')}><span className="inline-flex items-center gap-1 justify-end">Price <SortIcon field="unitPrice" /></span></th>
+            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 cursor-pointer select-none" onClick={() => handleSort('supplier')}><span className="inline-flex items-center gap-1">Supplier <SortIcon field="supplier" /></span></th>
+            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 cursor-pointer select-none" onClick={() => handleSort('expiryDate')}><span className="inline-flex items-center gap-1">Expiry <SortIcon field="expiryDate" /></span></th>
             <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Actions</th>
           </tr></thead>
           <tbody>
-            {filtered.map(item => (
+            {filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage).map(item => (
               <tr key={item._id} className={`border-t hover:bg-gray-50 ${item.quantity <= item.minStockLevel ? 'bg-red-50' : ''}`}>
                 <td className="px-4 py-3">
                   <div className="font-medium text-sm">{item.name}</div>
@@ -161,6 +188,13 @@ const InventoryPage: React.FC = () => {
             ))}
           </tbody>
         </table>
+        <Pagination
+          currentPage={currentPage}
+          totalItems={filtered.length}
+          rowsPerPage={rowsPerPage}
+          onPageChange={setCurrentPage}
+          onRowsPerPageChange={(val) => { setRowsPerPage(val); setCurrentPage(1); }}
+        />
         {filtered.length === 0 && <p className="text-center text-gray-500 py-8">No inventory items found.</p>}
       </div>
 

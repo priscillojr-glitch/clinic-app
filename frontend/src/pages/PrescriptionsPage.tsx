@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { prescriptionService, patientService, authService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { Plus, Search, Pill, X, Printer, Edit2 } from 'lucide-react';
+import { Plus, Search, Pill, X, Printer, Edit2, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import Pagination from '../components/Pagination';
 
 interface Medication { name: string; dosage: string; frequency: string; duration: string; route: string; instructions: string; }
 interface Prescription {
@@ -18,6 +19,11 @@ const PrescriptionsPage: React.FC = () => {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [search, setSearch] = useState('');
+  const [sortField, setSortField] = useState<string>('prescribedDate');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  useEffect(() => { setCurrentPage(1); }, [search]);
   const [showModal, setShowModal] = useState(false);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -87,11 +93,34 @@ const PrescriptionsPage: React.FC = () => {
     cancelled: 'bg-red-100 text-red-800', expired: 'bg-gray-100 text-gray-800',
   };
 
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const SortIcon: React.FC<{ field: string }> = ({ field }) => {
+    if (sortField !== field) return <ArrowUpDown size={14} className="opacity-30" />;
+    return sortDirection === 'asc' ? <ArrowUp size={14} /> : <ArrowDown size={14} />;
+  };
+
   const filtered = prescriptions.filter(rx => {
     const s = search.toLowerCase();
     return rx.prescriptionId?.toLowerCase().includes(s) || rx.status?.toLowerCase().includes(s) ||
       getPatientName(rx.patientId?._id || rx.patientId).toLowerCase().includes(s) ||
       rx.medications?.some(m => m.name.toLowerCase().includes(s));
+  }).sort((a, b) => {
+    const dir = sortDirection === 'asc' ? 1 : -1;
+    if (sortField === 'prescribedDate') return (new Date(a.prescribedDate).getTime() - new Date(b.prescribedDate).getTime()) * dir;
+    if (sortField === 'patient') return getPatientName(a.patientId?._id || a.patientId).localeCompare(getPatientName(b.patientId?._id || b.patientId)) * dir;
+    if (sortField === 'doctor') return getDoctorName(a.doctorId?._id || a.doctorId).localeCompare(getDoctorName(b.doctorId?._id || b.doctorId)) * dir;
+    if (sortField === 'medications') return (a.medications?.map(m => m.name).join(', ') || '').localeCompare(b.medications?.map(m => m.name).join(', ') || '') * dir;
+    const valA = (a as any)[sortField] || '';
+    const valB = (b as any)[sortField] || '';
+    return String(valA).localeCompare(String(valB)) * dir;
   });
 
   const canCreate = user?.role === 'doctor' || user?.role === 'admin';
@@ -118,16 +147,16 @@ const PrescriptionsPage: React.FC = () => {
       <div className="bg-white rounded-lg shadow overflow-x-auto">
         <table className="w-full">
           <thead className="bg-gray-50"><tr>
-            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">ID</th>
-            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Patient</th>
-            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Doctor</th>
-            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Medications</th>
-            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Date</th>
-            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Status</th>
+            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 cursor-pointer select-none" onClick={() => handleSort('prescriptionId')}><span className="inline-flex items-center gap-1">ID <SortIcon field="prescriptionId" /></span></th>
+            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 cursor-pointer select-none" onClick={() => handleSort('patient')}><span className="inline-flex items-center gap-1">Patient <SortIcon field="patient" /></span></th>
+            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 cursor-pointer select-none" onClick={() => handleSort('doctor')}><span className="inline-flex items-center gap-1">Doctor <SortIcon field="doctor" /></span></th>
+            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 cursor-pointer select-none" onClick={() => handleSort('medications')}><span className="inline-flex items-center gap-1">Medications <SortIcon field="medications" /></span></th>
+            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 cursor-pointer select-none" onClick={() => handleSort('prescribedDate')}><span className="inline-flex items-center gap-1">Date <SortIcon field="prescribedDate" /></span></th>
+            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 cursor-pointer select-none" onClick={() => handleSort('status')}><span className="inline-flex items-center gap-1">Status <SortIcon field="status" /></span></th>
             <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Actions</th>
           </tr></thead>
           <tbody>
-            {filtered.map(rx => (
+            {filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage).map(rx => (
               <tr key={rx._id} className="border-t hover:bg-gray-50">
                 <td className="px-4 py-3 text-sm font-mono">{rx.prescriptionId}</td>
                 <td className="px-4 py-3 text-sm">{getPatientName(rx.patientId?._id || rx.patientId)}</td>
@@ -153,6 +182,13 @@ const PrescriptionsPage: React.FC = () => {
             ))}
           </tbody>
         </table>
+        <Pagination
+          currentPage={currentPage}
+          totalItems={filtered.length}
+          rowsPerPage={rowsPerPage}
+          onPageChange={setCurrentPage}
+          onRowsPerPageChange={(val) => { setRowsPerPage(val); setCurrentPage(1); }}
+        />
         {filtered.length === 0 && <p className="text-center text-gray-500 py-8">No prescriptions found.</p>}
       </div>
 

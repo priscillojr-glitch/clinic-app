@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { labResultService, patientService, authService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { Plus, Search, TestTube2, X, Eye, Edit2 } from 'lucide-react';
+import { Plus, Search, TestTube2, X, Eye, Edit2, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import Pagination from '../components/Pagination';
 
 interface ResultParam { parameter: string; value: string; unit: string; referenceRange: string; flag: string; }
 interface LabResult {
@@ -18,6 +19,11 @@ const LabResultsPage: React.FC = () => {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [search, setSearch] = useState('');
+  const [sortField, setSortField] = useState<string>('testDate');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  useEffect(() => { setCurrentPage(1); }, [search]);
   const [showModal, setShowModal] = useState(false);
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -68,10 +74,31 @@ const LabResultsPage: React.FC = () => {
     normal: 'text-green-600', high: 'text-red-600', low: 'text-orange-600', critical: 'text-red-800 font-bold',
   };
 
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const SortIcon: React.FC<{ field: string }> = ({ field }) => {
+    if (sortField !== field) return <ArrowUpDown size={14} className="opacity-30" />;
+    return sortDirection === 'asc' ? <ArrowUp size={14} /> : <ArrowDown size={14} />;
+  };
+
   const filtered = labResults.filter(r => {
     const s = search.toLowerCase();
     return r.labResultId?.toLowerCase().includes(s) || r.testName?.toLowerCase().includes(s) ||
       r.testCategory?.toLowerCase().includes(s) || getPatientName(r.patientId?._id || r.patientId).toLowerCase().includes(s);
+  }).sort((a, b) => {
+    const dir = sortDirection === 'asc' ? 1 : -1;
+    if (sortField === 'testDate') return (new Date(a.testDate).getTime() - new Date(b.testDate).getTime()) * dir;
+    if (sortField === 'patient') return getPatientName(a.patientId?._id || a.patientId).localeCompare(getPatientName(b.patientId?._id || b.patientId)) * dir;
+    const valA = (a as any)[sortField] || '';
+    const valB = (b as any)[sortField] || '';
+    return String(valA).localeCompare(String(valB)) * dir;
   });
 
   const canCreate = user?.role === 'doctor' || user?.role === 'admin' || user?.role === 'nurse';
@@ -100,16 +127,16 @@ const LabResultsPage: React.FC = () => {
       <div className="bg-white rounded-lg shadow overflow-x-auto">
         <table className="w-full">
           <thead className="bg-gray-50"><tr>
-            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">ID</th>
-            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Patient</th>
-            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Test Name</th>
-            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Category</th>
-            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Date</th>
-            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Status</th>
+            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 cursor-pointer select-none" onClick={() => handleSort('labResultId')}><span className="inline-flex items-center gap-1">ID <SortIcon field="labResultId" /></span></th>
+            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 cursor-pointer select-none" onClick={() => handleSort('patient')}><span className="inline-flex items-center gap-1">Patient <SortIcon field="patient" /></span></th>
+            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 cursor-pointer select-none" onClick={() => handleSort('testName')}><span className="inline-flex items-center gap-1">Test Name <SortIcon field="testName" /></span></th>
+            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 cursor-pointer select-none" onClick={() => handleSort('testCategory')}><span className="inline-flex items-center gap-1">Category <SortIcon field="testCategory" /></span></th>
+            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 cursor-pointer select-none" onClick={() => handleSort('testDate')}><span className="inline-flex items-center gap-1">Date <SortIcon field="testDate" /></span></th>
+            <th className="px-4 py-3 text-left text-sm font-medium text-gray-600 cursor-pointer select-none" onClick={() => handleSort('status')}><span className="inline-flex items-center gap-1">Status <SortIcon field="status" /></span></th>
             <th className="px-4 py-3 text-left text-sm font-medium text-gray-600">Actions</th>
           </tr></thead>
           <tbody>
-            {filtered.map(r => (
+            {filtered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage).map(r => (
               <tr key={r._id} className="border-t hover:bg-gray-50">
                 <td className="px-4 py-3 text-sm font-mono">{r.labResultId}</td>
                 <td className="px-4 py-3 text-sm">{getPatientName(r.patientId?._id || r.patientId)}</td>
@@ -135,6 +162,13 @@ const LabResultsPage: React.FC = () => {
             ))}
           </tbody>
         </table>
+        <Pagination
+          currentPage={currentPage}
+          totalItems={filtered.length}
+          rowsPerPage={rowsPerPage}
+          onPageChange={setCurrentPage}
+          onRowsPerPageChange={(val) => { setRowsPerPage(val); setCurrentPage(1); }}
+        />
         {filtered.length === 0 && <p className="text-center text-gray-500 py-8">No lab results found.</p>}
       </div>
 

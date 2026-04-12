@@ -24,11 +24,13 @@ export const authService = {
   getDoctors: (): Promise<AxiosResponse> => api.get('/auth/users?role=doctor'),
   createUser: (data: any): Promise<AxiosResponse> => api.post('/auth/users/create', data),
   updateUser: (id: string, data: any): Promise<AxiosResponse> => api.put(`/auth/users/${id}`, data),
+  resetPasswordByEmail: (data: any): Promise<AxiosResponse> => api.put('/auth/users/reset-by-email', data),
 };
 
 // Patient endpoints
 export const patientService = {
   getAll: (): Promise<AxiosResponse> => api.get('/patients'),
+  getAllIncludingInactive: (): Promise<AxiosResponse> => api.get('/patients?includeInactive=true'),
   getById: (id: string): Promise<AxiosResponse> => api.get(`/patients/${id}`),
   create: (data: any): Promise<AxiosResponse> => api.post('/patients', data),
   update: (id: string, data: any): Promise<AxiosResponse> => api.put(`/patients/${id}`, data),
