@@ -1,13 +1,13 @@
 const express = require('express');
 const DoctorSchedule = require('../../shared/models/DoctorSchedule');
-const { auth, authorize } = require('../middleware/auth');
+const { auth, authorize, tenant } = require('../middleware/auth');
 
 const router = express.Router();
 
 // Get all schedules
-router.get('/', auth, async (req, res) => {
+router.get('/', auth, tenant, async (req, res) => {
   try {
-    const schedules = await DoctorSchedule.find({ isAvailable: true }).sort({ doctorId: 1, dayOfWeek: 1 });
+    const schedules = await DoctorSchedule.find(req.clinicFilter({ isAvailable: true })).sort({ doctorId: 1, dayOfWeek: 1 });
     res.json(schedules);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -15,9 +15,9 @@ router.get('/', auth, async (req, res) => {
 });
 
 // Get schedule for a specific doctor
-router.get('/doctor/:doctorId', auth, async (req, res) => {
+router.get('/doctor/:doctorId', auth, tenant, async (req, res) => {
   try {
-    const schedules = await DoctorSchedule.find({ doctorId: req.params.doctorId }).sort({ dayOfWeek: 1 });
+    const schedules = await DoctorSchedule.find(req.clinicFilter({ doctorId: req.params.doctorId })).sort({ dayOfWeek: 1 });
     res.json(schedules);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -25,12 +25,12 @@ router.get('/doctor/:doctorId', auth, async (req, res) => {
 });
 
 // Create or update schedule entry
-router.post('/', auth, authorize('doctor', 'admin'), async (req, res) => {
+router.post('/', auth, tenant, authorize('doctor', 'admin'), async (req, res) => {
   try {
     const { doctorId, dayOfWeek, specificDate } = req.body;
     
     // Check if schedule already exists for this doctor/day
-    const query = { doctorId, dayOfWeek };
+    const query = req.clinicFilter({ doctorId, dayOfWeek });
     if (specificDate) query.specificDate = specificDate;
 
     const existing = await DoctorSchedule.findOne(query);
@@ -48,9 +48,13 @@ router.post('/', auth, authorize('doctor', 'admin'), async (req, res) => {
 });
 
 // Update schedule
-router.put('/:id', auth, authorize('doctor', 'admin'), async (req, res) => {
+router.put('/:id', auth, tenant, authorize('doctor', 'admin'), async (req, res) => {
   try {
-    const schedule = await DoctorSchedule.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const schedule = await DoctorSchedule.findOneAndUpdate(
+      req.clinicFilter({ _id: req.params.id }),
+      req.body,
+      { new: true }
+    );
     if (!schedule) return res.status(404).json({ message: 'Schedule not found' });
     res.json(schedule);
   } catch (error) {
@@ -59,9 +63,9 @@ router.put('/:id', auth, authorize('doctor', 'admin'), async (req, res) => {
 });
 
 // Delete schedule
-router.delete('/:id', auth, authorize('doctor', 'admin'), async (req, res) => {
+router.delete('/:id', auth, tenant, authorize('doctor', 'admin'), async (req, res) => {
   try {
-    const schedule = await DoctorSchedule.findByIdAndDelete(req.params.id);
+    const schedule = await DoctorSchedule.findOneAndDelete(req.clinicFilter({ _id: req.params.id }));
     if (!schedule) return res.status(404).json({ message: 'Schedule not found' });
     res.json({ message: 'Schedule deleted successfully' });
   } catch (error) {

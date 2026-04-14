@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const inventoryItemSchema = new mongoose.Schema({
+  clinicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinic', index: true },
   itemId: { type: String, unique: true },
   name: { type: String, required: true },
   category: {

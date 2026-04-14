@@ -1,13 +1,13 @@
 const express = require('express');
 const Appointment = require('../../shared/models/Appointment');
-const { auth, authorize } = require('../middleware/auth');
+const { auth, authorize, tenant } = require('../middleware/auth');
 
 const router = express.Router();
 
 // Get all appointments
-router.get('/', auth, async (req, res) => {
+router.get('/', auth, tenant, async (req, res) => {
   try {
-    const appointments = await Appointment.find().sort({ appointmentDate: -1 });
+    const appointments = await Appointment.find(req.clinicFilter()).sort({ appointmentDate: -1 });
     res.json(appointments);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -15,9 +15,9 @@ router.get('/', auth, async (req, res) => {
 });
 
 // Get appointments for a patient
-router.get('/patient/:patientId', auth, async (req, res) => {
+router.get('/patient/:patientId', auth, tenant, async (req, res) => {
   try {
-    const appointments = await Appointment.find({ patientId: req.params.patientId });
+    const appointments = await Appointment.find(req.clinicFilter({ patientId: req.params.patientId }));
     res.json(appointments);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -25,9 +25,9 @@ router.get('/patient/:patientId', auth, async (req, res) => {
 });
 
 // Get appointments for a doctor
-router.get('/doctor/:doctorId', auth, authorize('doctor', 'admin'), async (req, res) => {
+router.get('/doctor/:doctorId', auth, tenant, authorize('doctor', 'admin'), async (req, res) => {
   try {
-    const appointments = await Appointment.find({ doctorId: req.params.doctorId }).sort({ appointmentDate: -1 });
+    const appointments = await Appointment.find(req.clinicFilter({ doctorId: req.params.doctorId })).sort({ appointmentDate: -1 });
     res.json(appointments);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -35,7 +35,7 @@ router.get('/doctor/:doctorId', auth, authorize('doctor', 'admin'), async (req, 
 });
 
 // Create appointment
-router.post('/', auth, authorize('receptionist', 'patient', 'admin'), async (req, res) => {
+router.post('/', auth, tenant, authorize('receptionist', 'admin'), async (req, res) => {
   try {
     const appointment = new Appointment({
       appointmentId: `APT-${Date.now()}`,
@@ -53,9 +53,13 @@ router.post('/', auth, authorize('receptionist', 'patient', 'admin'), async (req
 });
 
 // Update appointment
-router.put('/:id', auth, authorize('doctor', 'receptionist', 'admin'), async (req, res) => {
+router.put('/:id', auth, tenant, authorize('doctor', 'receptionist', 'admin'), async (req, res) => {
   try {
-    const appointment = await Appointment.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
+    const appointment = await Appointment.findOneAndUpdate(
+      req.clinicFilter({ _id: req.params.id }),
+      req.body,
+      { new: true, runValidators: true }
+    );
     if (!appointment) return res.status(404).json({ message: 'Appointment not found' });
     res.json(appointment);
   } catch (error) {
@@ -64,7 +68,7 @@ router.put('/:id', auth, authorize('doctor', 'receptionist', 'admin'), async (re
 });
 
 // Status workflow transition
-router.put('/:id/status', auth, authorize('doctor', 'receptionist', 'admin'), async (req, res) => {
+router.put('/:id/status', auth, tenant, authorize('doctor', 'receptionist', 'admin'), async (req, res) => {
   try {
     const { status } = req.body;
     const validTransitions = {
@@ -77,7 +81,7 @@ router.put('/:id/status', auth, authorize('doctor', 'receptionist', 'admin'), as
       'follow-up': ['scheduled']
     };
 
-    const appointment = await Appointment.findById(req.params.id);
+    const appointment = await Appointment.findOne(req.clinicFilter({ _id: req.params.id }));
     if (!appointment) return res.status(404).json({ message: 'Appointment not found' });
 
     const allowed = validTransitions[appointment.status] || [];
@@ -102,9 +106,9 @@ router.put('/:id/status', auth, authorize('doctor', 'receptionist', 'admin'), as
 });
 
 // Delete appointment
-router.delete('/:id', auth, authorize('receptionist', 'admin'), async (req, res) => {
+router.delete('/:id', auth, tenant, authorize('receptionist', 'admin'), async (req, res) => {
   try {
-    const appointment = await Appointment.findByIdAndDelete(req.params.id);
+    const appointment = await Appointment.findOneAndDelete(req.clinicFilter({ _id: req.params.id }));
     if (!appointment) return res.status(404).json({ message: 'Appointment not found' });
     res.json({ message: 'Appointment deleted successfully' });
   } catch (error) {

@@ -29,13 +29,14 @@ router.get('/:id', auth, async (req, res) => {
 // Create patient
 router.post('/', auth, authorize('admin', 'receptionist'), async (req, res) => {
   try {
-    const { firstName, lastName, email, password, phone, ...patientData } = req.body;
+    const { firstName, lastName, email, loginId, password, phone, ...patientData } = req.body;
 
     // Create user
     const user = new User({
       firstName,
       lastName,
       email,
+      loginId,
       password,
       phone,
       role: 'patient',

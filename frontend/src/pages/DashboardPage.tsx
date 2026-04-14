@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Users, Calendar, Activity, Banknote, Clock, CheckCircle, AlertTriangle, Stethoscope, X, CalendarRange, UserCheck, Pill, TestTube2, FileText, ArrowRight } from 'lucide-react';
-import { patientService, appointmentService, billingService, inventoryService, authService, prescriptionService, labResultService } from '../services/api';
+import { Users, Calendar, Activity, Banknote, Clock, CheckCircle, AlertTriangle, Stethoscope, X, CalendarRange, UserCheck, Pill, TestTube2, FileText, ArrowRight, Building2, UserCog, Mail, ShieldCheck } from 'lucide-react';
+import { patientService, appointmentService, billingService, inventoryService, authService, prescriptionService, labResultService, clinicService } from '../services/api';
 import { CURRENCY_SYMBOL } from '../config/locale';
 
 import { LucideIcon } from 'lucide-react';
@@ -75,13 +75,17 @@ const DashboardPage: React.FC = () => {
   const [patientPrescriptions, setPatientPrescriptions] = useState<any[]>([]);
   const [patientInvoices, setPatientInvoices] = useState<any[]>([]);
   const [patientLabResults, setPatientLabResults] = useState<any[]>([]);
+  const [superAdminStats, setSuperAdminStats] = useState<any>(null);
 
   useEffect(() => {
     const fetchStats = async () => {
       try {
         const today = new Date().toDateString();
 
-        if (user?.role === 'admin' || user?.role === 'receptionist' || user?.role === 'doctor') {
+        if (user?.role === 'super-admin') {
+          const res = await clinicService.getStats();
+          setSuperAdminStats(res.data);
+        } else if (user?.role === 'admin' || user?.role === 'receptionist' || user?.role === 'doctor') {
           const patientsRes = await patientService.getAll();
           setPatients(patientsRes.data);
           setStats((prev) => ({ ...prev, patients: patientsRes.data.length }));
@@ -215,6 +219,158 @@ const DashboardPage: React.FC = () => {
           })}
         </p>
       </div>
+
+      {/* Super-Admin Dashboard */}
+      {user?.role === 'super-admin' && superAdminStats && (
+        <>
+          {/* Stat Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <StatCard icon={Building2} label="Total Clinics" value={superAdminStats.totalClinics} color="bg-blue-600"
+              onClick={() => navigate('/clinics')} />
+            <StatCard icon={UserCog} label="Total Staff" value={superAdminStats.totalStaff} color="bg-green-600"
+              onClick={() => navigate('/staff')} />
+            <StatCard icon={Users} label="Total Patients" value={superAdminStats.totalPatients} color="bg-purple-600" />
+            <StatCard icon={Mail} label="Pending Invitations" value={superAdminStats.pendingInvitations} color="bg-orange-600" />
+          </div>
+
+          {/* Sub-stats */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <div className="bg-white rounded-lg shadow-md p-6">
+              <div className="flex items-center gap-2 mb-1">
+                <ShieldCheck size={18} className="text-green-600" />
+                <span className="text-sm text-gray-600">Active Clinics</span>
+              </div>
+              <p className="text-2xl font-bold text-gray-800">{superAdminStats.activeClinics}</p>
+            </div>
+            <div className="bg-white rounded-lg shadow-md p-6">
+              <div className="flex items-center gap-2 mb-1">
+                <AlertTriangle size={18} className="text-red-500" />
+                <span className="text-sm text-gray-600">Inactive Clinics</span>
+              </div>
+              <p className="text-2xl font-bold text-gray-800">{superAdminStats.inactiveClinics}</p>
+            </div>
+          </div>
+
+          {/* Clinic Health Table */}
+          <div className="bg-white rounded-lg shadow-md mb-8">
+            <div className="p-6 border-b">
+              <h2 className="text-lg font-semibold text-gray-800">Clinic Health Overview</h2>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Clinic</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">City</th>
+                    <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase">Staff</th>
+                    <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase">Patients</th>
+                    <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase">Status</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Created</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-200">
+                  {superAdminStats.clinicHealth?.map((clinic: any) => (
+                    <tr key={clinic._id} className="hover:bg-gray-50">
+                      <td className="px-6 py-4 text-sm font-medium text-gray-900">{clinic.name}</td>
+                      <td className="px-6 py-4 text-sm text-gray-600">{clinic.city || '-'}</td>
+                      <td className="px-6 py-4 text-sm text-gray-800 text-center">{clinic.staffCount}</td>
+                      <td className="px-6 py-4 text-sm text-gray-800 text-center">{clinic.patientCount}</td>
+                      <td className="px-6 py-4 text-center">
+                        <span className={`px-2 py-1 text-xs font-medium rounded-full ${clinic.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                          {clinic.isActive ? 'Active' : 'Inactive'}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-sm text-gray-500">{new Date(clinic.createdAt).toLocaleDateString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Recent Activity */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            {/* Recent Clinics */}
+            <div className="bg-white rounded-lg shadow-md">
+              <div className="p-6 border-b">
+                <h2 className="text-lg font-semibold text-gray-800">Recently Registered Clinics</h2>
+                <p className="text-sm text-gray-500">Last 7 days</p>
+              </div>
+              <div className="p-6">
+                {superAdminStats.recentClinics?.length > 0 ? (
+                  <ul className="space-y-3">
+                    {superAdminStats.recentClinics.map((c: any) => (
+                      <li key={c._id} className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-gray-800">{c.name}</p>
+                          <p className="text-xs text-gray-500">{c.city}</p>
+                        </div>
+                        <span className="text-xs text-gray-400">{new Date(c.createdAt).toLocaleDateString()}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-gray-400">No new clinics this week</p>
+                )}
+              </div>
+            </div>
+
+            {/* Recent Staff */}
+            <div className="bg-white rounded-lg shadow-md">
+              <div className="p-6 border-b">
+                <h2 className="text-lg font-semibold text-gray-800">Recently Joined Staff</h2>
+                <p className="text-sm text-gray-500">Last 7 days</p>
+              </div>
+              <div className="p-6">
+                {superAdminStats.recentStaff?.length > 0 ? (
+                  <ul className="space-y-3">
+                    {superAdminStats.recentStaff.map((s: any) => (
+                      <li key={s._id} className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-gray-800">{s.firstName} {s.lastName}</p>
+                          <p className="text-xs text-gray-500">{s.email} — {s.role}</p>
+                          {s.clinicNames?.length > 0 && (
+                            <p className="text-xs text-blue-500">{s.clinicNames.join(', ')}</p>
+                          )}
+                        </div>
+                        <span className="text-xs text-gray-400">{new Date(s.createdAt).toLocaleDateString()}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-gray-400">No new staff this week</p>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Patients Per Clinic */}
+          <div className="bg-white rounded-lg shadow-md mb-8">
+            <div className="p-6 border-b">
+              <h2 className="text-lg font-semibold text-gray-800">Patients Per Clinic</h2>
+            </div>
+            <div className="p-6">
+              <div className="space-y-3">
+                {superAdminStats.patientsPerClinic?.map((c: any) => {
+                  const maxCount = Math.max(...superAdminStats.patientsPerClinic.map((x: any) => x.patientCount), 1);
+                  const pct = (c.patientCount / maxCount) * 100;
+                  return (
+                    <div key={c.clinicId}>
+                      <div className="flex justify-between text-sm mb-1">
+                        <span className="font-medium text-gray-700">{c.name}</span>
+                        <span className="text-gray-500">{c.patientCount} patients</span>
+                      </div>
+                      <div className="w-full bg-gray-100 rounded-full h-2.5">
+                        <div className="bg-blue-500 h-2.5 rounded-full" style={{ width: `${pct}%` }}></div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </>
+      )}
 
       {/* Stats Section */}
       {(user?.role === 'admin' || user?.role === 'receptionist') && (

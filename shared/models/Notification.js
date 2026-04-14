@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const notificationSchema = new mongoose.Schema({
+  clinicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinic', index: true },
   type: {
     type: String,
     enum: ['appointment_reminder', 'appointment_confirmation', 'appointment_cancellation',

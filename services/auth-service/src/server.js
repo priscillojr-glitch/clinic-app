@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const connectDB = require('./config/database');
 const authRoutes = require('./routes/auth');
+const clinicRoutes = require('./routes/clinics');
 
 const app = express();
 
@@ -12,6 +13,7 @@ app.use(cors());
 app.use(express.json());
 
 app.use('/api/auth', authRoutes);
+app.use('/api/auth/clinics', clinicRoutes);
 
 app.get('/health', (req, res) => {
   res.json({ message: 'Auth Service is running' });

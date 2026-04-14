@@ -6,9 +6,9 @@ const api: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
 });
 
-// Add token to requests
+// Add token to requests (uses clinic-scoped token, or pending temp token during clinic selection)
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
+  const token = localStorage.getItem('token') || localStorage.getItem('pendingToken');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -18,13 +18,17 @@ api.interceptors.request.use((config) => {
 // Auth endpoints
 export const authService = {
   register: (data: any): Promise<AxiosResponse> => api.post('/auth/register', data),
-  login: (data: any): Promise<AxiosResponse> => api.post('/auth/login', data),
+  login: (data: { loginId: string; password: string }): Promise<AxiosResponse> => api.post('/auth/login', data),
   getCurrentUser: (): Promise<AxiosResponse> => api.get('/auth/me'),
   getUsers: (role?: string): Promise<AxiosResponse> => api.get(`/auth/users${role ? `?role=${role}` : ''}`),
   getDoctors: (): Promise<AxiosResponse> => api.get('/auth/users?role=doctor'),
   createUser: (data: any): Promise<AxiosResponse> => api.post('/auth/users/create', data),
   updateUser: (id: string, data: any): Promise<AxiosResponse> => api.put(`/auth/users/${id}`, data),
   resetPasswordByEmail: (data: any): Promise<AxiosResponse> => api.put('/auth/users/reset-by-email', data),
+  changePassword: (data: { currentPassword: string; newPassword: string }): Promise<AxiosResponse> => api.put('/auth/change-password', data),
+  forgotPassword: (email: string): Promise<AxiosResponse> => api.post('/auth/forgot-password', { email }),
+  validateResetToken: (token: string): Promise<AxiosResponse> => api.get(`/auth/reset-password/${token}`),
+  resetPassword: (token: string, newPassword: string): Promise<AxiosResponse> => api.post(`/auth/reset-password/${token}`, { newPassword }),
 };
 
 // Patient endpoints
@@ -132,6 +136,27 @@ export const auditLogService = {
 // Analytics endpoints
 export const analyticsService = {
   getOverview: (): Promise<AxiosResponse> => api.get('/analytics'),
+};
+
+// Clinic endpoints
+export const clinicService = {
+  register: (data: { clinic: any; admin: any }): Promise<AxiosResponse> => api.post('/auth/clinics/register', data),
+  getMyClinics: (): Promise<AxiosResponse> => api.get('/auth/clinics/my-clinics'),
+  selectClinic: (clinicId: string): Promise<AxiosResponse> => api.post('/auth/clinics/select-clinic', { clinicId }),
+  getAll: (): Promise<AxiosResponse> => api.get('/auth/clinics'),
+  getById: (id: string): Promise<AxiosResponse> => api.get(`/auth/clinics/${id}`),
+  getPublicInfo: (id: string): Promise<AxiosResponse> => api.get(`/auth/clinics/public/${id}`),
+  update: (id: string, data: any): Promise<AxiosResponse> => api.put(`/auth/clinics/${id}`, data),
+  deactivate: (id: string): Promise<AxiosResponse> => api.delete(`/auth/clinics/${id}`),
+  invite: (id: string, data: { email: string; role: string }): Promise<AxiosResponse> => api.post(`/auth/clinics/${id}/invite`, data),
+  getInvitations: (id: string): Promise<AxiosResponse> => api.get(`/auth/clinics/${id}/invitations`),
+  cancelInvitation: (clinicId: string, invitationId: string): Promise<AxiosResponse> => api.delete(`/auth/clinics/${clinicId}/invitations/${invitationId}`),
+  validateInvitation: (token: string): Promise<AxiosResponse> => api.get(`/auth/clinics/invitations/${token}`),
+  acceptInvitation: (token: string, data: { firstName: string; lastName: string; password: string; phone: string }): Promise<AxiosResponse> => api.post(`/auth/clinics/invitations/${token}/accept`, data),
+  removeMember: (id: string, userId: string): Promise<AxiosResponse> => api.delete(`/auth/clinics/${id}/members/${userId}`),
+  getMembers: (id: string): Promise<AxiosResponse> => api.get(`/auth/clinics/${id}/members`),
+  getStats: (): Promise<AxiosResponse> => api.get('/auth/clinics/stats'),
+  getStaff: (): Promise<AxiosResponse> => api.get('/auth/clinics/staff'),
 };
 
 export default api;

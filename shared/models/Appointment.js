@@ -7,6 +7,11 @@ const appointmentSchema = new mongoose.Schema(
       unique: true,
       required: true,
     },
+    clinicId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Clinic',
+      index: true,
+    },
     patientId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Patient',

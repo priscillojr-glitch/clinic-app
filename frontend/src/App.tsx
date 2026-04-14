@@ -20,6 +20,13 @@ import AnalyticsPage from './pages/AnalyticsPage';
 import AuditLogPage from './pages/AuditLogPage';
 import PatientPortalPage from './pages/PatientPortalPage';
 import UserManagementPage from './pages/UserManagementPage';
+import RegisterClinicPage from './pages/RegisterClinicPage';
+import ClinicsPage from './pages/ClinicsPage';
+import ClinicSettingsPage from './pages/ClinicSettingsPage';
+import AcceptInvitationPage from './pages/AcceptInvitationPage';
+import StaffManagementPage from './pages/StaffManagementPage';
+import ForgotPasswordPage from './pages/ForgotPasswordPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 
 const App: React.FC = () => {
   return (
@@ -30,6 +37,10 @@ const App: React.FC = () => {
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/clinics/register" element={<RegisterClinicPage />} />
+            <Route path="/invite/:token" element={<AcceptInvitationPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password/:token" element={<ResetPasswordPage />} />
             <Route
               path="/dashboard"
               element={
@@ -123,6 +134,30 @@ const App: React.FC = () => {
               element={
                 <ProtectedRoute>
                   <UserManagementPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/clinics"
+              element={
+                <ProtectedRoute>
+                  <ClinicsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/clinic-settings"
+              element={
+                <ProtectedRoute>
+                  <ClinicSettingsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/staff"
+              element={
+                <ProtectedRoute>
+                  <StaffManagementPage />
                 </ProtectedRoute>
               }
             />

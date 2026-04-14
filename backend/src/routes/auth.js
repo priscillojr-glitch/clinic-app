@@ -8,12 +8,12 @@ const router = express.Router();
 // Register
 router.post('/register', async (req, res) => {
   try {
-    const { firstName, lastName, email, password, phone, role, specialization, licenseNumber } = req.body;
+    const { firstName, lastName, email, loginId, password, phone, role, specialization, licenseNumber } = req.body;
 
     // Check if user exists
-    const existingUser = await User.findOne({ email });
+    const existingUser = await User.findOne({ loginId });
     if (existingUser) {
-      return res.status(400).json({ message: 'User already exists' });
+      return res.status(400).json({ message: 'User already exists with this login ID' });
     }
 
     // Create new user
@@ -21,6 +21,7 @@ router.post('/register', async (req, res) => {
       firstName,
       lastName,
       email,
+      loginId,
       password,
       phone,
       role,

@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const labResultSchema = new mongoose.Schema({
+  clinicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinic', index: true },
   labResultId: { type: String, unique: true },
   patientId: { type: mongoose.Schema.Types.ObjectId, ref: 'Patient', required: true },
   doctorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },

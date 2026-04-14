@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const auditLogSchema = new mongoose.Schema({
+  clinicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinic', index: true },
   action: { type: String, required: true },
   resource: { type: String, required: true },
   resourceId: String,

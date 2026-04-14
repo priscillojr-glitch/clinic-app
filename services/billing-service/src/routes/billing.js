@@ -1,13 +1,13 @@
 const express = require('express');
 const Billing = require('../../shared/models/Billing');
-const { auth, authorize } = require('../middleware/auth');
+const { auth, authorize, tenant } = require('../middleware/auth');
 
 const router = express.Router();
 
 // Get all invoices
-router.get('/', auth, authorize('admin', 'receptionist'), async (req, res) => {
+router.get('/', auth, tenant, authorize('admin', 'receptionist'), async (req, res) => {
   try {
-    const invoices = await Billing.find().sort({ createdAt: -1 });
+    const invoices = await Billing.find(req.clinicFilter()).sort({ createdAt: -1 });
     res.json(invoices);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -15,9 +15,9 @@ router.get('/', auth, authorize('admin', 'receptionist'), async (req, res) => {
 });
 
 // Get invoices for a patient
-router.get('/patient/:patientId', auth, async (req, res) => {
+router.get('/patient/:patientId', auth, tenant, async (req, res) => {
   try {
-    const invoices = await Billing.find({ patientId: req.params.patientId }).sort({ createdAt: -1 });
+    const invoices = await Billing.find(req.clinicFilter({ patientId: req.params.patientId })).sort({ createdAt: -1 });
     res.json(invoices);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -25,7 +25,7 @@ router.get('/patient/:patientId', auth, async (req, res) => {
 });
 
 // Create invoice
-router.post('/', auth, authorize('admin', 'receptionist'), async (req, res) => {
+router.post('/', auth, tenant, authorize('admin', 'receptionist'), async (req, res) => {
   try {
     const { services, discount = 0, taxRate = 0 } = req.body;
 
@@ -52,9 +52,13 @@ router.post('/', auth, authorize('admin', 'receptionist'), async (req, res) => {
 });
 
 // Update invoice
-router.put('/:id', auth, authorize('admin', 'receptionist'), async (req, res) => {
+router.put('/:id', auth, tenant, authorize('admin', 'receptionist'), async (req, res) => {
   try {
-    const billing = await Billing.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const billing = await Billing.findOneAndUpdate(
+      req.clinicFilter({ _id: req.params.id }),
+      req.body,
+      { new: true }
+    );
     if (!billing) return res.status(404).json({ message: 'Invoice not found' });
     res.json(billing);
   } catch (error) {
@@ -63,10 +67,10 @@ router.put('/:id', auth, authorize('admin', 'receptionist'), async (req, res) =>
 });
 
 // Record payment
-router.post('/:id/payment', auth, authorize('admin', 'receptionist'), async (req, res) => {
+router.post('/:id/payment', auth, tenant, authorize('admin', 'receptionist'), async (req, res) => {
   try {
     const { amountPaid, paymentMethod } = req.body;
-    const billing = await Billing.findById(req.params.id);
+    const billing = await Billing.findOne(req.clinicFilter({ _id: req.params.id }));
 
     if (!billing) return res.status(404).json({ message: 'Invoice not found' });
 

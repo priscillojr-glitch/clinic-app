@@ -37,18 +37,21 @@ router.get('/:id', async (req: Request, res: Response) => {
 
 router.post('/', async (req: Request, res: Response) => {
   const token = req.headers.authorization?.split(' ')[1];
-  const { password, firstName, lastName, email, phone, ...patientData } = req.body;
+
+  const { password, firstName, lastName, email, loginId, phone, clinicId, ...patientData } = req.body;
 
   // Step 1: Create a User account in auth-service so the patient can log in
   let userId: string | undefined;
-  if (email && password) {
+  if (loginId && password) {
     const userResult = await apiCall('POST', `${AUTH_SERVICE}/api/auth/register`, {
       firstName,
       lastName,
       email,
+      loginId,
       password,
       phone,
       role: 'patient',
+      clinicId, // Ensure clinicId is forwarded to auth-service
     });
 
     if (!userResult.success) {

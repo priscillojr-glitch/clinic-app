@@ -9,6 +9,7 @@ interface User {
   firstName: string;
   lastName: string;
   email: string;
+  loginId?: string;
   phone: string;
   role: string;
   specialization?: string;
@@ -21,6 +22,7 @@ interface FormData {
   firstName: string;
   lastName: string;
   email: string;
+  loginId: string;
   password: string;
   phone: string;
   role: string;
@@ -32,6 +34,7 @@ const emptyForm: FormData = {
   firstName: '',
   lastName: '',
   email: '',
+  loginId: '',
   password: '',
   phone: '',
   role: 'doctor',
@@ -254,6 +257,7 @@ const UserManagementPage: React.FC = () => {
             <thead className="bg-gray-50">
               <tr className="border-b border-gray-200">
                 <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('name')}><span className="inline-flex items-center gap-1">Name <SortIcon field="name" /></span></th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('loginId')}><span className="inline-flex items-center gap-1">Login ID <SortIcon field="loginId" /></span></th>
                 <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('email')}><span className="inline-flex items-center gap-1">Email <SortIcon field="email" /></span></th>
                 <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('phone')}><span className="inline-flex items-center gap-1">Phone <SortIcon field="phone" /></span></th>
                 <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('role')}><span className="inline-flex items-center gap-1">Role <SortIcon field="role" /></span></th>
@@ -272,6 +276,7 @@ const UserManagementPage: React.FC = () => {
                       <span className="block text-xs text-gray-500">{user.specialization}</span>
                     )}
                   </td>
+                  <td className="px-6 py-4 text-sm text-gray-700 font-mono">{user.loginId || '-'}</td>
                   <td className="px-6 py-4 text-sm text-gray-700">{user.email}</td>
                   <td className="px-6 py-4 text-sm text-gray-700">{user.phone || '-'}</td>
                   <td className="px-6 py-4 text-sm">
@@ -389,6 +394,13 @@ const UserManagementPage: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" required />
               </div>
               <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Login ID *</label>
+                <input type="text" value={formData.loginId}
+                  onChange={(e) => setFormData({ ...formData, loginId: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+                  required placeholder="Unique login identifier" />
+              </div>
+              <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Password *</label>
                 <input type="password" value={formData.password}
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
@@ -484,6 +496,13 @@ const UserManagementPage: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-2 gap-4">
+                <div className="flex items-start gap-3">
+                  <Shield size={18} className="text-gray-400 mt-0.5" />
+                  <div>
+                    <p className="text-xs text-gray-500 uppercase tracking-wide">Login ID</p>
+                    <p className="text-sm text-gray-800 font-mono">{viewingUser.loginId || '-'}</p>
+                  </div>
+                </div>
                 <div className="flex items-start gap-3">
                   <Mail size={18} className="text-gray-400 mt-0.5" />
                   <div>

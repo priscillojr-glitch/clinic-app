@@ -3,8 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
   LogOut, Menu, X, Home, Users, Calendar, FileText, Stethoscope, Pill,
-  TestTube2, Clock, Package, BarChart3, Shield, UserCircle, ChevronDown, UserPlus, Settings
+  TestTube2, Clock, Package, BarChart3, Shield, UserCircle, ChevronDown, UserPlus, Settings, Building2, Lock
 } from 'lucide-react';
+import ChangePasswordModal from './ChangePasswordModal';
 
 interface DropdownItem {
   to: string;
@@ -60,6 +61,17 @@ const Navbar: React.FC = () => {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileSection, setMobileSection] = useState('');
+  const [showChangePassword, setShowChangePassword] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClick = (e: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) setUserMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, []);
 
   const handleLogout = () => {
     logout();
@@ -69,6 +81,7 @@ const Navbar: React.FC = () => {
   if (!user) return null;
 
   const r = user.role;
+  const isSuperAdmin = r === 'super-admin';
   const isStaff = r === 'admin' || r === 'receptionist' || r === 'doctor' || r === 'nurse';
   const isClinical = r === 'admin' || r === 'doctor' || r === 'nurse';
 
@@ -88,6 +101,12 @@ const Navbar: React.FC = () => {
     adminItems.push({ to: '/users', icon: <UserPlus size={16} />, label: 'Users' });
     adminItems.push({ to: '/analytics', icon: <BarChart3 size={16} />, label: 'Analytics' });
     adminItems.push({ to: '/audit-logs', icon: <Shield size={16} />, label: 'Audit Logs' });
+    adminItems.push({ to: '/clinic-settings', icon: <Building2 size={16} />, label: 'Clinic Settings' });
+  }
+  if (r === 'super-admin') {
+    adminItems.push({ to: '/clinics', icon: <Building2 size={16} />, label: 'All Clinics' });
+    adminItems.push({ to: '/staff', icon: <UserPlus size={16} />, label: 'Staff' });
+    adminItems.push({ to: '/audit-logs', icon: <Shield size={16} />, label: 'Audit Logs' });
   }
 
   const toggleMobileSection = (section: string) => {
@@ -104,6 +123,11 @@ const Navbar: React.FC = () => {
             </div>
             <span className="text-xl font-bold text-gray-800 hidden sm:inline">Clinic</span>
           </Link>
+          {r === 'super-admin' && (
+            <span className="hidden sm:inline-flex items-center gap-1 text-xs font-medium bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full">
+              <Shield size={10} /> Super Admin
+            </span>
+          )}
 
           {/* Desktop Navigation */}
           <div className="hidden md:flex items-center gap-6">
@@ -117,7 +141,7 @@ const Navbar: React.FC = () => {
                 <span>Patients</span>
               </Link>
             )}
-            {r !== 'nurse' && (
+            {!isSuperAdmin && r !== 'nurse' && (
               <Link to="/appointments" className="flex items-center gap-1 text-gray-700 hover:text-blue-600 transition text-sm">
                 <Calendar size={18} />
                 <span>Appointments</span>
@@ -142,14 +166,29 @@ const Navbar: React.FC = () => {
 
           {/* User Menu */}
           <div className="flex items-center gap-4">
-            <div className="hidden sm:flex items-center gap-3">
-              <div className="text-right">
-                <p className="text-sm font-medium text-gray-700">{user.firstName} {user.lastName}</p>
-                <p className="text-xs text-gray-500 capitalize">{user.role}</p>
+            <div className="hidden sm:flex items-center gap-3" ref={userMenuRef}>
+              <div className="relative">
+                <button onClick={() => setUserMenuOpen(!userMenuOpen)}
+                  className="flex items-center gap-2 hover:bg-gray-50 rounded-lg px-2 py-1 transition">
+                  <div className="text-right">
+                    <p className="text-sm font-medium text-gray-700">{user.firstName} {user.lastName}</p>
+                    <p className="text-xs text-gray-500 capitalize">{user.role}</p>
+                  </div>
+                  <ChevronDown size={14} className={`text-gray-400 transition-transform ${userMenuOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {userMenuOpen && (
+                  <div className="absolute right-0 top-full mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 py-1 z-50">
+                    <button onClick={() => { setShowChangePassword(true); setUserMenuOpen(false); }}
+                      className="flex items-center gap-2 w-full px-4 py-2 text-sm text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition">
+                      <Lock size={16} /> Change Password
+                    </button>
+                    <button onClick={handleLogout}
+                      className="flex items-center gap-2 w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition">
+                      <LogOut size={16} /> Logout
+                    </button>
+                  </div>
+                )}
               </div>
-              <button onClick={handleLogout} className="p-2 text-gray-600 hover:text-red-600 transition" title="Logout">
-                <LogOut size={20} />
-              </button>
             </div>
 
             {/* Mobile Menu Button */}
@@ -170,7 +209,7 @@ const Navbar: React.FC = () => {
                 Patients
               </Link>
             )}
-            {r !== 'nurse' && (
+            {!isSuperAdmin && r !== 'nurse' && (
               <Link to="/appointments" className="block py-2 text-gray-700 hover:text-blue-600" onClick={() => setMenuOpen(false)}>
                 Appointments
               </Link>
@@ -245,9 +284,14 @@ const Navbar: React.FC = () => {
               className="block w-full text-left py-2 text-red-600 hover:text-red-700 border-t mt-2 pt-2">
               Logout
             </button>
+            <button onClick={() => { setShowChangePassword(true); setMenuOpen(false); }}
+              className="block w-full text-left py-2 text-gray-700 hover:text-blue-600 text-sm">
+              Change Password
+            </button>
           </div>
         )}
       </div>
+      {showChangePassword && <ChangePasswordModal onClose={() => setShowChangePassword(false)} />}
     </nav>
   );
 };

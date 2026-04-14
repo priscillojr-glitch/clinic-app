@@ -1,13 +1,13 @@
 const express = require('express');
 const LabResult = require('../../shared/models/LabResult');
-const { auth, authorize } = require('../middleware/auth');
+const { auth, authorize, tenant } = require('../middleware/auth');
 
 const router = express.Router();
 
 // Get all lab results
-router.get('/', auth, authorize('admin', 'doctor', 'nurse'), async (req, res) => {
+router.get('/', auth, tenant, authorize('admin', 'doctor', 'nurse'), async (req, res) => {
   try {
-    const results = await LabResult.find().sort({ testDate: -1 });
+    const results = await LabResult.find(req.clinicFilter()).sort({ testDate: -1 });
     res.json(results);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -15,9 +15,9 @@ router.get('/', auth, authorize('admin', 'doctor', 'nurse'), async (req, res) =>
 });
 
 // Get lab results by patient
-router.get('/patient/:patientId', auth, async (req, res) => {
+router.get('/patient/:patientId', auth, tenant, async (req, res) => {
   try {
-    const results = await LabResult.find({ patientId: req.params.patientId }).sort({ testDate: -1 });
+    const results = await LabResult.find(req.clinicFilter({ patientId: req.params.patientId })).sort({ testDate: -1 });
     res.json(results);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -25,9 +25,9 @@ router.get('/patient/:patientId', auth, async (req, res) => {
 });
 
 // Get single lab result
-router.get('/:id', auth, async (req, res) => {
+router.get('/:id', auth, tenant, async (req, res) => {
   try {
-    const result = await LabResult.findById(req.params.id);
+    const result = await LabResult.findOne(req.clinicFilter({ _id: req.params.id }));
     if (!result) return res.status(404).json({ message: 'Lab result not found' });
     res.json(result);
   } catch (error) {
@@ -36,7 +36,7 @@ router.get('/:id', auth, async (req, res) => {
 });
 
 // Create lab result
-router.post('/', auth, authorize('doctor', 'admin', 'nurse'), async (req, res) => {
+router.post('/', auth, tenant, authorize('doctor', 'admin', 'nurse'), async (req, res) => {
   try {
     const result = new LabResult({
       labResultId: `LAB-${Date.now()}`,
@@ -50,9 +50,13 @@ router.post('/', auth, authorize('doctor', 'admin', 'nurse'), async (req, res) =
 });
 
 // Update lab result
-router.put('/:id', auth, authorize('doctor', 'admin', 'nurse'), async (req, res) => {
+router.put('/:id', auth, tenant, authorize('doctor', 'admin', 'nurse'), async (req, res) => {
   try {
-    const result = await LabResult.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const result = await LabResult.findOneAndUpdate(
+      req.clinicFilter({ _id: req.params.id }),
+      req.body,
+      { new: true }
+    );
     if (!result) return res.status(404).json({ message: 'Lab result not found' });
     res.json(result);
   } catch (error) {
@@ -61,9 +65,9 @@ router.put('/:id', auth, authorize('doctor', 'admin', 'nurse'), async (req, res)
 });
 
 // Delete lab result
-router.delete('/:id', auth, authorize('admin'), async (req, res) => {
+router.delete('/:id', auth, tenant, authorize('admin'), async (req, res) => {
   try {
-    const result = await LabResult.findByIdAndDelete(req.params.id);
+    const result = await LabResult.findOneAndDelete(req.clinicFilter({ _id: req.params.id }));
     if (!result) return res.status(404).json({ message: 'Lab result not found' });
     res.json({ message: 'Lab result deleted successfully' });
   } catch (error) {

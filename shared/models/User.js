@@ -14,8 +14,15 @@ const userSchema = new mongoose.Schema(
     email: {
       type: String,
       required: true,
+      unique: false,
+      lowercase: true,
+    },
+    loginId: {
+      type: String,
+      required: true,
       unique: true,
       lowercase: true,
+      trim: true,
     },
     password: {
       type: String,
@@ -27,9 +34,20 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['doctor', 'nurse', 'receptionist', 'admin', 'patient'],
+      enum: ['doctor', 'nurse', 'receptionist', 'admin', 'patient', 'super-admin'],
       required: true,
     },
+    clinics: [
+      {
+        clinicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinic' },
+        role: {
+          type: String,
+          enum: ['doctor', 'nurse', 'receptionist', 'admin', 'patient'],
+        },
+        isActive: { type: Boolean, default: true },
+        joinedAt: { type: Date, default: Date.now },
+      },
+    ],
     dateOfBirth: Date,
     gender: {
       type: String,
@@ -46,6 +64,8 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    resetToken: String,
+    resetTokenExpiry: Date,
   },
   { timestamps: true }
 );

@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 
 const doctorScheduleSchema = new mongoose.Schema({
+  clinicId: { type: mongoose.Schema.Types.ObjectId, ref: 'Clinic', index: true },
   doctorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   dayOfWeek: { type: Number, required: true, min: 0, max: 6 },
   startTime: { type: String, required: true },

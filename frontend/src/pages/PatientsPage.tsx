@@ -101,7 +101,7 @@ const PatientsPage: React.FC = () => {
   const [success, setSuccess] = useState('');
   const [resetTarget, setResetTarget] = useState<Patient | null>(null);
   const [newPassword, setNewPassword] = useState('');
-  const [authUserByEmail, setAuthUserByEmail] = useState<Record<string, { _id: string; isActive: boolean }>>({});
+  const [authUserByEmail, setAuthUserByEmail] = useState<Record<string, { _id: string; isActive: boolean; loginId?: string }>>({});
 
   useEffect(() => {
     fetchPatients();
@@ -123,10 +123,10 @@ const PatientsPage: React.FC = () => {
   const fetchAuthUsers = async () => {
     try {
       const response = await authService.getUsers('patient');
-      const map: Record<string, { _id: string; isActive: boolean }> = {};
+      const map: Record<string, { _id: string; isActive: boolean; loginId?: string }> = {};
       response.data.forEach((u: any) => {
         if (u.email) {
-          map[u.email.toLowerCase()] = { _id: u._id, isActive: u.isActive };
+          map[u.email.toLowerCase()] = { _id: u._id, isActive: u.isActive, loginId: u.loginId };
         }
       });
       setAuthUserByEmail(map);
@@ -219,11 +219,13 @@ const PatientsPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      // Add clinicId from logged-in user if available
       const submitData = {
         ...formData,
         allergies: formData.allergies
           ? formData.allergies.split(',').map((a) => a.trim()).filter(Boolean)
           : [],
+        clinicId: user?.clinicId || undefined,
       };
 
       if (editingId) {
@@ -257,12 +259,14 @@ const PatientsPage: React.FC = () => {
 
   const filteredPatients = patients.filter((p) => {
     const term = searchTerm.toLowerCase();
+    const authEntry = p.email ? authUserByEmail[p.email.toLowerCase()] : undefined;
     const matchesSearch =
       (p.firstName || '').toLowerCase().includes(term) ||
       (p.lastName || '').toLowerCase().includes(term) ||
       (p.email || '').toLowerCase().includes(term) ||
       (p.patientId || '').toLowerCase().includes(term) ||
-      (p.phone || '').includes(term);
+      (p.phone || '').includes(term) ||
+      (authEntry?.loginId || '').toLowerCase().includes(term);
     const matchesGender = !genderFilter || p.gender === genderFilter;
     const matchesBlood = !bloodTypeFilter || p.bloodType === bloodTypeFilter;
     const matchesStatus = !statusFilter || (statusFilter === 'active' ? p.isActive !== false : p.isActive === false);
@@ -355,6 +359,7 @@ const PatientsPage: React.FC = () => {
               <tr className="border-b border-gray-200">
                 <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('patientId')}><span className="inline-flex items-center gap-1">Patient ID <SortIcon field="patientId" /></span></th>
                 <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('name')}><span className="inline-flex items-center gap-1">Name <SortIcon field="name" /></span></th>
+                <th className="px-6 py-3 text-left text-sm font-medium text-gray-700">Login ID</th>
                 <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('email')}><span className="inline-flex items-center gap-1">Email <SortIcon field="email" /></span></th>
                 <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('phone')}><span className="inline-flex items-center gap-1">Phone <SortIcon field="phone" /></span></th>
                 <th className="px-6 py-3 text-left text-sm font-medium text-gray-700 cursor-pointer select-none" onClick={() => handleSort('gender')}><span className="inline-flex items-center gap-1">Gender <SortIcon field="gender" /></span></th>
@@ -370,6 +375,7 @@ const PatientsPage: React.FC = () => {
                   <td className="px-6 py-4 text-sm text-gray-700 font-medium">
                     {patient.firstName} {patient.lastName}
                   </td>
+                  <td className="px-6 py-4 text-sm text-gray-700 font-mono">{patient.email ? (authUserByEmail[patient.email.toLowerCase()]?.loginId || '-') : '-'}</td>
                   <td className="px-6 py-4 text-sm text-gray-700">{patient.email || '-'}</td>
                   <td className="px-6 py-4 text-sm text-gray-700">{patient.phone || '-'}</td>
                   <td className="px-6 py-4 text-sm text-gray-700 capitalize">{patient.gender || '-'}</td>
@@ -452,6 +458,15 @@ const PatientsPage: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-2 gap-4">
+                {viewingPatient.email && authUserByEmail[viewingPatient.email.toLowerCase()]?.loginId && (
+                  <div className="flex items-start gap-3">
+                    <Shield size={18} className="text-gray-400 mt-0.5" />
+                    <div>
+                      <p className="text-xs text-gray-500 uppercase tracking-wide">Login ID</p>
+                      <p className="text-sm text-gray-800 font-mono">{authUserByEmail[viewingPatient.email.toLowerCase()].loginId}</p>
+                    </div>
+                  </div>
+                )}
                 {viewingPatient.email && (
                   <div className="flex items-start gap-3">
                     <Mail size={18} className="text-gray-400 mt-0.5" />

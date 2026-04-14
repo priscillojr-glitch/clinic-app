@@ -52,6 +52,8 @@ app.use((req: Request, res: Response, next: NextFunction) => {
           userEmail = payload.email || '';
           userRole = payload.role || '';
           userId = payload.id || '';
+          const clinicId = payload.clinicId || '';
+          Object.assign(req, { _auditClinicId: clinicId });
         } catch { /* ignore token decode errors */ }
       }
 
@@ -85,6 +87,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
         resource,
         resourceId,
         ...(userId ? { userId } : {}),
+        ...((req as any)._auditClinicId ? { clinicId: (req as any)._auditClinicId } : {}),
         userEmail,
         userRole,
         method: req.method,
